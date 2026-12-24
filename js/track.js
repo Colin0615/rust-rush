@@ -1,0 +1,177 @@
+// 赛道数据与几何查询。约定：朝向角 a 的前方 = (sin a, cos a)，右方 = (-cos a, sin a)，横向偏移 d 向右为正。
+import { clamp, lerp, smooth, wrapA, mod, rng } from './util.js';
+
+const STEP = 2;
+
+// 控制点 [x, z, y, 半宽]
+export const TRACKS = [
+  {
+    id: 'canyon', name: '断脊峡谷', sub: '飞跃裂谷 · 矿洞穿行', diff: 1,
+    pts: [
+      [0, -60, 0, 10], [0, 40, 0, 10], [4, 130, 1, 9.5], [38, 202, 5, 9], [112, 224, 9, 9], [178, 190, 11, 9], [204, 120, 9, 9],
+      [250, 78, 7, 9], [312, 92, 8, 9], [350, 150, 12, 9], [408, 184, 17, 9], [468, 152, 20, 9.5], [480, 80, 17, 9], [440, 22, 12, 9],
+      [378, 2, 9, 9], [330, -44, 7, 9.5], [368, -98, 6, 9.5], [432, -128, 4, 9], [446, -196, 2, 9], [388, -240, 1, 9.5],
+      [300, -244, 3, 10], [210, -236, 3, 10], [130, -250, 1, 9], [58, -232, 0, 9], [12, -160, 0, 9.5],
+    ],
+    gap: { at: [252, -240], len: 26 }, tunnel: { from: [350, 150], to: [462, 160] },
+    ramps: [], pads: 7, laps: 3,
+    grip: 1, icy: [],
+    props: 'canyon',
+    pal: {
+      skyTop: 0x2f8f9e, skyMid: 0xf2c879, skyLow: 0xf79a4b, cloud: 0xfff0cf, cloudShade: 0xd9824f, fog: 0xf2b476, fogR: [120, 620],
+      lit: 0xfff3d2, shade: 0x8f6076, road: 0xa08c82, sand: 0xe8a758, rock: 0xd4743c, rock2: 0xb5532f, wall: 0xc9a27c, accent: 0xff5a1f,
+      sun: [-0.5, 0.66, -0.46],
+    },
+  },
+  {
+    id: 'scrapcity', name: '霓虹废车场', sub: '八字立交 · 连续发卡', diff: 3,
+    pts: [
+      [-90, 0, 0, 9.5], [0, 0, 0, 10], [90, 0, 0, 10], [168, 8, 0, 9], [214, 58, 0, 9], [262, 98, 0, 9], [330, 88, 1, 9], [378, 132, 3, 9],
+      [356, 196, 4, 9], [286, 212, 4, 9], [236, 172, 4, 9], [176, 166, 5, 9], [146, 218, 6, 9], [88, 236, 8, 9], [40, 196, 10, 9], [22, 130, 12, 9],
+      [10, 60, 13, 9.5], [-6, -10, 13, 9.5], [-24, -80, 11, 9], [-70, -132, 7, 9], [-140, -138, 4, 9], [-176, -88, 2, 9], [-226, -62, 1, 9],
+      [-282, -92, 0, 9], [-322, -46, 0, 9], [-296, 14, 0, 9], [-236, 34, 0, 9], [-164, 10, 0, 9],
+    ],
+    bridge: { from: [30, 160], to: [-50, -112] },
+    ramps: [{ at: [330, 88], h: 2.2 }], pads: 8, laps: 3,
+    grip: 1, icy: [], props: 'city', night: true,
+    pal: {
+      skyTop: 0x160f38, skyMid: 0x5a2a78, skyLow: 0xe0527c, cloud: 0x8c4a9c, cloudShade: 0x2f1a55, fog: 0x4c2a70, fogR: [90, 480],
+      lit: 0xf4e2ff, shade: 0x5d4d9c, road: 0x5e5f8c, sand: 0xb06f86, rock: 0x7a4c86, rock2: 0x4d3870, wall: 0x9a7fa6, accent: 0x19e0c8,
+      sun: [-0.52, 0.62, -0.42],
+    },
+  },
+  {
+    id: 'frost', name: '冻原油田', sub: '冰面打滑 · 高速大弯', diff: 2,
+    pts: [
+      [0, -80, 0, 10.5], [0, 20, 0, 10.5], [-8, 120, 2, 10], [-62, 188, 6, 9.5], [-140, 192, 10, 9.5], [-196, 246, 13, 9.5], [-268, 268, 15, 9.5],
+      [-336, 226, 15, 10], [-340, 150, 12, 10], [-280, 106, 9, 9.5], [-214, 100, 7, 9.5], [-180, 44, 5, 9.5], [-222, -6, 4, 9.5], [-296, -18, 4, 9.5],
+      [-352, -70, 3, 10], [-344, -150, 2, 10], [-284, -204, 2, 10], [-200, -210, 3, 10], [-124, -186, 3, 10], [-62, -226, 1, 9.5], [-10, -170, 0, 10],
+    ],
+    ramps: [{ at: [-160, -196], h: 2.4 }], pads: 7, laps: 3,
+    grip: 1, icy: [{ from: [-62, 188], to: [-196, 246] }, { from: [-222, -6], to: [-344, -150] }],
+    props: 'frost',
+    pal: {
+      skyTop: 0x3a78a8, skyMid: 0xa9d6dc, skyLow: 0xffe3c2, cloud: 0xffffff, cloudShade: 0x7fa8c4, fog: 0xc4dfe2, fogR: [110, 560],
+      lit: 0xfffaf0, shade: 0x6f86bd, road: 0x8b93a3, sand: 0xeaf3f4, rock: 0x7f97ac, rock2: 0x5c7391, wall: 0xb8a48c, accent: 0xff3d5a,
+      sun: [0.48, 0.6, -0.5],
+    },
+  },
+];
+
+function catmull(p0, p1, p2, p3, t, k) {
+  // 向心 Catmull-Rom（alpha = 0.5），避免尖角和自交
+  const d = (a, b) => Math.sqrt(Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2)) || 1e-3;
+  const t0 = 0, t1 = t0 + d(p0, p1), t2 = t1 + d(p1, p2), t3 = t2 + d(p2, p3), u = lerp(t1, t2, t);
+  const L = (a, b, ta, tb) => (a * (tb - u) + b * (u - ta)) / (tb - ta);
+  const A1 = L(p0[k], p1[k], t0, t1), A2 = L(p1[k], p2[k], t1, t2), A3 = L(p2[k], p3[k], t2, t3);
+  const B1 = L(A1, A2, t0, t2), B2 = L(A2, A3, t1, t3);
+  return L(B1, B2, t1, t2);
+}
+
+export class Track {
+  constructor(def) {
+    this.def = def; this.id = def.id;
+    const P = def.pts, n = P.length, raw = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < 40; j++) {
+      const a = P[mod(i - 1, n)], b = P[i], c = P[(i + 1) % n], d = P[(i + 2) % n], t = j / 40;
+      raw.push([0, 1, 2, 3].map(k => catmull(a, b, c, d, t, k)));
+    }
+    let len = 0; const acc = [0];
+    for (let i = 0; i < raw.length; i++) { const a = raw[i], b = raw[(i + 1) % raw.length]; len += Math.hypot(b[0] - a[0], b[1] - a[1]); acc.push(len); }
+    const N = this.N = Math.round(len / STEP); this.step = len / N; this.len = len;
+    const F = () => new Float32Array(N);
+    Object.assign(this, { x: F(), z: F(), y: F(), a: F(), k: F(), hw: F(), wl: F(), wr: F(), bank: F(), ramp: F(), gap: new Uint8Array(N), ice: new Uint8Array(N), bridge: new Uint8Array(N), tunnel: new Uint8Array(N), cl: new Uint8Array(N) });
+    let r = 0;
+    for (let i = 0; i < N; i++) {
+      const s = i * this.step; while (acc[r + 1] < s) r++;
+      const t = (s - acc[r]) / (acc[r + 1] - acc[r]), a = raw[r], b = raw[(r + 1) % raw.length];
+      this.x[i] = lerp(a[0], b[0], t); this.z[i] = lerp(a[1], b[1], t); this.y[i] = lerp(a[2], b[2], t); this.hw[i] = lerp(a[3], b[3], t);
+    }
+    this.blur(this.x, 3); this.blur(this.z, 3); this.blur(this.y, 8);
+    for (let i = 0; i < N; i++) { const p = mod(i - 1, N), q = (i + 1) % N; this.a[i] = Math.atan2(this.x[q] - this.x[p], this.z[q] - this.z[p]); }
+    for (let i = 0; i < N; i++) this.k[i] = wrapA(this.a[(i + 1) % N] - this.a[mod(i - 1, N)]) / (2 * this.step);
+    this.blur(this.k, 3);
+    for (let i = 0; i < N; i++) {
+      const k = this.k[i], R = 1 / Math.max(1e-4, Math.abs(k));
+      const inner = clamp((R - this.hw[i] - 4) * 0.4, 2.5, 9) * smooth(0.006, 0.014, Math.abs(k)) + 3.2 * (1 - smooth(0.006, 0.014, Math.abs(k)));
+      const right = k < 0; // 右弯，内侧在右
+      this.wr[i] = this.hw[i] + (right ? inner : 3.2); this.wl[i] = this.hw[i] + (right ? 3.2 : inner);
+      this.bank[i] = clamp(k * 5.5, -0.13, 0.13); // 内侧低
+    }
+    this.blur(this.wr, 6); this.blur(this.wl, 6); this.blur(this.bank, 8);
+    const near = p => this.nearest(p[0], p[1]);
+    const mark = (arr, o) => { const a = near(o.from), b = near(o.to); for (let i = a; ; i = (i + 1) % N) { arr[i] = 1; if (i === b) break; } };
+    if (def.bridge) mark(this.bridge, def.bridge);
+    if (def.tunnel) mark(this.tunnel, def.tunnel);
+    for (const o of def.icy) mark(this.ice, o);
+    this.rampList = [];
+    const addRamp = (end, h, l) => {
+      const c = Math.round(l / this.step);
+      for (let j = 0; j <= c; j++) { const i = mod(end - c + j, N), t = j / c; this.ramp[i] = Math.max(this.ramp[i], h * t * t * (1.6 - 0.6 * t)); }
+      this.rampList.push({ from: mod(end - c, N), to: end, h });
+    };
+    this.gapC = -1;
+    if (def.gap) {
+      const c = near(def.gap.at), hlf = Math.round(def.gap.len / 2 / this.step);
+      this.gapC = c; this.gapH = hlf;
+      for (let j = -hlf; j <= hlf; j++) this.gap[mod(c + j, N)] = 1;
+      addRamp(mod(c - hlf - 1, N), 2.6, 17);
+    }
+    for (const o of def.ramps) addRamp(near(o.at), o.h, 14);
+    this.placeItems();
+    this.bounds();
+  }
+  blur(arr, times) { const N = arr.length; let t = new Float32Array(N); for (let q = 0; q < times; q++) { for (let i = 0; i < N; i++) t[i] = arr[mod(i - 1, N)] * 0.25 + arr[i] * 0.5 + arr[(i + 1) % N] * 0.25; arr.set(t); } }
+  bounds() { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < this.N; i++) { a = Math.min(a, this.x[i]); b = Math.max(b, this.x[i]); c = Math.min(c, this.z[i]); d = Math.max(d, this.z[i]); } this.box = { x0: a, x1: b, z0: c, z1: d }; }
+  nearest(x, z) { let b = 0, m = 1e18; for (let i = 0; i < this.N; i++) { const d = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2; if (d < m) { m = d; b = i; } } return b; }
+  // 以 hint 为起点局部搜索，立交上下层不会串
+  locate(x, z, hint, out) {
+    const N = this.N; let b = 0, m = 1e18; const h = Math.round(hint);
+    for (let j = -9; j <= 9; j++) { const i = mod(h + j, N), d = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2; if (d < m) { m = d; b = i; } }
+    const a = this.a[b], dx = x - this.x[b], dz = z - this.z[b];
+    const f = clamp((dx * Math.sin(a) + dz * Math.cos(a)) / this.step, -1, 1);
+    const s = mod(b + f, N), i = Math.floor(s) % N, q = (i + 1) % N, t = s - Math.floor(s);
+    const cx = lerp(this.x[i], this.x[q], t), cz = lerp(this.z[i], this.z[q], t), aa = this.a[i] + wrapA(this.a[q] - this.a[i]) * t;
+    out.s = s; out.i = i; out.t = t; out.a = aa;
+    out.d = -(x - cx) * Math.cos(aa) + (z - cz) * Math.sin(aa);
+    out.k = lerp(this.k[i], this.k[q], t); out.hw = lerp(this.hw[i], this.hw[q], t); out.wl = lerp(this.wl[i], this.wl[q], t); out.wr = lerp(this.wr[i], this.wr[q], t);
+    out.gap = this.gap[i]; out.ice = this.ice[i];
+    const d = clamp(out.d, -out.wl - 2, out.wr + 2), rw = Math.abs(out.d) < out.hw - 0.2 ? 1 : 0;
+    out.y = out.gap ? -1e3 : lerp(this.y[i], this.y[q], t) + d * lerp(this.bank[i], this.bank[q], t) + (this.ramp[q] < this.ramp[i] ? this.ramp[i] + (this.ramp[i] - this.ramp[mod(i - 1, N)]) * t : lerp(this.ramp[i], this.ramp[q], t)) * rw;
+    out.onRamp = this.ramp[i] > 0.05 && rw;
+    return out;
+  }
+  // 采样中心线上某位置（s 可为小数），d 为右向偏移
+  at(s, d, out) {
+    const N = this.N; s = mod(s, N); const i = Math.floor(s) % N, q = (i + 1) % N, t = s - Math.floor(s);
+    const a = this.a[i] + wrapA(this.a[q] - this.a[i]) * t;
+    out.a = a; out.x = lerp(this.x[i], this.x[q], t) - Math.cos(a) * d; out.z = lerp(this.z[i], this.z[q], t) + Math.sin(a) * d;
+    out.y = lerp(this.y[i], this.y[q], t) + d * lerp(this.bank[i], this.bank[q], t); out.i = i;
+    return out;
+  }
+  curv(s, a, b) { let m = 0, c = 0; for (let i = a; i <= b; i += 2) { m += this.k[mod(Math.round(s) + i, this.N)]; c++; } return m / c; }
+  placeItems() {
+    const N = this.N, R = rng(this.id.length * 977 + N), clear = i => { for (let j = -14; j <= 14; j++) { const q = mod(i + j, N); if (this.gap[q] || this.ramp[q] > 0) return false; } return true; };
+    this.boxes = []; this.bolts = []; this.pads = [];
+    const rows = 6;
+    for (let r = 0; r < rows; r++) { let i = Math.round(N * (0.1 + r / rows * 0.95)) % N; while (!clear(i)) i = (i + 1) % N; for (const o of [-0.66, -0.22, 0.22, 0.66]) this.boxes.push({ s: i, d: o * this.hw[i] }); }
+    const taken = i => this.boxes.some(b => Math.abs(wrapN(b.s - i, N)) < 10);
+    let tries = 0;
+    while (this.pads.length < this.def.pads && tries++ < 400) {
+      const i = Math.floor(R() * N);
+      if (i < 25 || i > N - 12 || !clear(i) || taken(i) || Math.abs(this.k[i]) > 0.012 || this.pads.some(p => Math.abs(wrapN(p.s - i, N)) < 50)) continue;
+      this.pads.push({ s: i, d: (R() - 0.5) * this.hw[i] * 1.1 });
+    }
+    for (let c = 0; c < 9; c++) {
+      let i = Math.round(N * (0.05 + c / 9)) % N; while (!clear(i) || taken(i)) i = (i + 1) % N;
+      const side = R() < 0.5 ? -1 : 1, base = R() * 0.5;
+      for (let j = 0; j < 5; j++) this.bolts.push({ s: (i + j * 3) % N, d: side * (base + j * 0.09) * this.hw[i] });
+    }
+    const o = {};
+    for (const l of [this.boxes, this.bolts, this.pads]) for (const b of l) { this.at(b.s, b.d, o); b.x = o.x; b.y = o.y; b.z = o.z; b.a = o.a; }
+  }
+}
+export const wrapN = (d, N) => { d = mod(d, N); return d > N / 2 ? d - N : d; };
+
+const cache = {};
+export const getTrack = i => cache[i] || (cache[i] = new Track(TRACKS[i]));

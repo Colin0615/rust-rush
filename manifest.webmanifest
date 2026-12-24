@@ -1,0 +1,17 @@
+{
+ "name": "废铁狂飙",
+ "short_name": "废铁狂飙",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#e8a758",
+ "theme_color": "#17110f",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

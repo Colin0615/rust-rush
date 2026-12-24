@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>废铁狂飙</title>
+<meta name="description" content="双人直连 3D 漂移赛车，扫码开打，不用登录。">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="废铁狂飙"><meta name="theme-color" content="#17110f">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&display=swap">
+<style>
+:root{--ink:#17110f;--bone:#fff3d6;--must:#ffc21a;--rust:#ff5a1f;--teal:#12b5a5;--red:#e2323f;--f:"ZCOOL QingKe HuangYou","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;--b:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#e8a758;color:var(--ink);font:16px/1.45 var(--b);overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+#stage{position:fixed;left:0;top:0;width:100vw;height:100dvh;overflow:hidden;transform-origin:0 0;background:#e8a758}
+#stage.rot{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+:focus-visible{outline:4px solid var(--teal);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="gl"></canvas>
+
+<style>
+.logo{font:400 64px/.9 var(--f);color:var(--must);-webkit-text-stroke:12px var(--ink);paint-order:stroke fill;transform:rotate(-4deg) skewX(-8deg);letter-spacing:.01em;filter:drop-shadow(5px 6px 0 var(--ink));margin:0;white-space:nowrap}
+.scr{position:absolute;inset:0;padding:calc(var(--st) + 14px) calc(var(--sr) + 16px) calc(var(--sb) + 14px) calc(var(--sl) + 16px);display:flex;flex-direction:column;pointer-events:none}
+.scr>*{pointer-events:auto}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}.top>*{pointer-events:auto}
+.sq{width:48px;height:48px;flex:none;background:var(--bone);border:4px solid var(--ink);border-radius:10px 6px 12px 5px;padding:6px;box-shadow:3px 4px 0 var(--ink);display:grid;place-items:center}
+.sq:active,.btn:active{translate:3px 4px;box-shadow:0 0 0 var(--ink)}
+.card{background:var(--bone);background-image:radial-gradient(rgba(23,17,15,.11) 1.4px,transparent 1.7px);background-size:7px 7px;border:4px solid var(--ink);border-radius:6px 16px 8px 14px/14px 7px 16px 6px;box-shadow:6px 7px 0 var(--ink);padding:14px}
+.btn{font:400 26px/1 var(--f);background:var(--must);border:4px solid var(--ink);border-radius:7px 14px 8px 12px/12px 7px 14px 6px;box-shadow:4px 5px 0 var(--ink);padding:13px 16px;min-height:56px;color:var(--ink);text-align:center}
+.btn.hot{background:var(--rust);color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}.btn.alt{background:var(--bone)}.btn.sm{font-size:19px;min-height:46px;padding:9px 14px}.btn:disabled{filter:grayscale(1) brightness(.85);opacity:.75}
+.row{display:flex;gap:10px;align-items:center}.row>.btn{flex:1}
+#home{justify-content:space-between}
+#garage{display:grid;gap:11px}
+#garage h2{font:400 34px/1 var(--f);margin:0}#garage h2 small{font:600 14px var(--b);margin-left:8px;opacity:.75}
+#garage p{margin:0;font-size:15px}
+.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bars div{font-size:13px;font-weight:600}.bars i{display:flex;gap:2px;margin-top:3px}.bars b{height:9px;flex:1;background:#0002;border:2px solid var(--ink)}.bars b.on{background:var(--rust)}
+.sw{display:flex;gap:7px}.sw button{width:44px;height:38px;border:4px solid var(--ink);border-radius:8px 5px 9px 4px;flex:1;max-width:58px}.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bone),0 0 0 6px var(--ink)}
+#pick{position:absolute;left:calc(var(--sl) + 12px);right:calc(var(--sr) + 12px);top:34%;display:flex;justify-content:space-between;pointer-events:none}#pick button{pointer-events:auto;width:56px;height:56px}
+#nick{width:100%;height:46px;border:4px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;padding:0 12px;font-size:17px;font-weight:600;-webkit-user-select:text;user-select:text}
+@media (min-aspect-ratio:1/1){#home{flex-direction:row}#home>.top{flex-direction:column;justify-content:flex-start;gap:12px;flex:1}#garage{width:min(400px,50%);align-self:center;gap:9px;padding:12px}#pick{right:calc(var(--sr) + min(400px,50%) + 34px);top:46%}.logo{font-size:52px}#garage h2{font-size:28px}#garage .btn{min-height:50px;font-size:23px;padding:10px}}
+</style>
+<section class="scr" id="home">
+  <div class="top"><h1 class="logo">废铁狂飙</h1><button class="sq" id="bSet" aria-label="设置"></button></div>
+  <div id="pick"><button class="sq" id="bPrev" aria-label="上一台车"></button><button class="sq" id="bNext" aria-label="下一台车"></button></div>
+  <div class="card" id="garage">
+    <h2><span id="cName">沙蝎</span><small id="cDrv"></small></h2>
+    <p id="cDesc">正在给废铁上漆…</p>
+    <div class="bars" id="cBars"></div>
+    <div class="sw" id="cSw" role="group" aria-label="车身颜色"></div>
+    <input id="nick" maxlength="8" placeholder="起个外号" aria-label="外号" autocomplete="off">
+    <div class="row"><button class="btn hot" id="bNet" disabled>双机联机</button><button class="btn" id="bSolo" disabled>单人开跑</button></div>
+  </div>
+</section>
+
+<style>
+#room{gap:10px;background:rgba(23,17,15,.28)}
+#room h2{font:400 32px/1.1 var(--f);margin:0;color:var(--bone);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
+#body{flex:1;min-height:0;overflow-y:auto;display:grid;gap:12px;align-content:start;padding:2px 8px 10px 2px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#room h3{font:400 21px/1 var(--f);margin:0 0 8px}
+#plist{display:grid;gap:7px}.pl{display:flex;align-items:center;gap:9px;border:3px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;padding:6px 10px;font-weight:600;min-height:44px}.pl .dot{width:24px;height:24px;border:3px solid var(--ink);border-radius:50%;flex:none}.pl .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl .nm{flex:1 0 3em}.pl em{font-style:normal;font-size:13px;opacity:.75;white-space:nowrap;flex:none}.pl .ok{background:var(--teal);color:#fff;border:2px solid var(--ink);border-radius:5px;padding:1px 7px;font-size:13px;opacity:1}
+#tip{font-size:14px;margin:9px 0 0}
+.opts{display:grid;gap:8px}.opts.tr{grid-template-columns:repeat(3,minmax(0,1fr))}.opt{border:4px solid var(--ink);border-radius:9px 5px 10px 5px;background:#fff;padding:7px 9px;text-align:left;min-height:50px;font-size:13px;line-height:1.3}.opt b{font:400 20px/1.1 var(--f);display:block}.opt canvas{display:block;width:100%;height:62px;margin-bottom:4px;border:3px solid var(--ink);border-radius:5px}.opt[aria-pressed=true]{background:var(--must);box-shadow:3px 4px 0 var(--ink)}.opt:disabled{opacity:1;cursor:default}
+.step{display:flex;align-items:center;gap:10px;font-weight:600}.step span{flex:1}.step output{font:400 26px/1 var(--f);min-width:32px;text-align:center}.step .sq{width:46px;height:44px;font:400 28px/1 var(--f)}
+@media (max-width:480px){.opts.tr .opt{padding:6px;font-size:12px}.opts.tr .opt b{font-size:16px}}
+@media (min-aspect-ratio:1/1){#bGo{min-height:48px;padding:8px}#body{grid-template-columns:minmax(0,5fr) minmax(0,8fr);align-items:start}#room h2{font-size:28px}.opts.md{grid-template-columns:repeat(3,minmax(0,1fr))}.opt canvas{height:50px}}
+</style>
+<section class="scr" id="room" hidden>
+  <div class="top"><h2 id="rTitle">单人赛</h2><div class="row"><button class="btn alt sm" id="bBack">返回</button></div></div>
+  <div id="body">
+    <div class="card"><h3 id="pHead">车手</h3><div id="plist"></div><div id="qr" hidden><canvas id="qrC"></canvas><div>用另一台手机的相机扫这个码<b id="qrN"></b>或打开同一网址，输入这个房号</div></div><div class="row" id="lob" hidden><button class="btn alt sm" id="lCar">换车</button><button class="btn alt sm" id="lCol">换色</button></div><p id="tip"></p></div>
+    <div class="card" id="setup"><h3>赛道</h3><div class="opts tr" id="oTrk"></div><h3 style="margin-top:14px">玩法</h3><div class="opts md" id="oMode"></div>
+      <div style="display:grid;gap:8px;margin-top:14px"><div class="step"><span>圈数</span><button class="sq" data-s="laps,-1" aria-label="减少圈数">−</button><output id="vLaps">3</output><button class="sq" data-s="laps,1" aria-label="增加圈数">＋</button></div><div class="step"><span>电脑对手</span><button class="sq" data-s="ai,-1" aria-label="减少电脑对手">−</button><output id="vAi">4</output><button class="sq" data-s="ai,1" aria-label="增加电脑对手">＋</button></div></div></div>
+  </div>
+  <button class="btn hot" id="bGo">开跑</button>
+</section>
+
+<style>
+#hud{position:absolute;inset:0;font-family:var(--f);color:var(--bone);touch-action:none}
+#hud .o{-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
+#rank{position:absolute;left:calc(var(--sl) + 16px);top:calc(var(--st) + 8px);transform:rotate(-5deg);line-height:.85;white-space:nowrap}#rank b{paint-order:stroke fill;font-size:78px;font-weight:400;color:var(--must);-webkit-text-stroke:11px var(--ink)}#rank span{font-size:28px}
+#lap{position:absolute;left:calc(var(--sl) + 20px);top:calc(var(--st) + 82px);font-size:24px}
+#time{position:absolute;left:50%;top:calc(var(--st) + 8px);translate:-50% 0;font-size:28px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#map{position:absolute;right:calc(var(--sr) + 64px);top:calc(var(--st) + 6px);width:112px;height:112px}
+#bPause{position:absolute;right:calc(var(--sr) + 12px);top:calc(var(--st) + 10px);width:44px;height:44px}
+#net{position:absolute;right:calc(var(--sr) + 12px);top:calc(var(--st) + 62px);font:600 13px var(--b);background:var(--ink);padding:2px 7px;border-radius:5px}
+#gaugebox{position:absolute;left:50%;bottom:calc(var(--sb) + 10px);translate:-50% 0;width:min(34%,280px);display:grid;gap:4px;justify-items:center}
+#spd{font-size:46px;line-height:.85}#spd small{font-size:17px;margin-left:3px}
+#cans{display:flex;gap:6px;width:100%;align-items:center}#gauge{flex:1;height:20px;border:4px solid var(--ink);border-radius:6px 4px 7px 3px;background:#0008;overflow:hidden;transform:skewX(-14deg)}#gauge i{display:block;height:100%;width:100%;transform-origin:0 0;transform:scaleX(0);background:linear-gradient(90deg,#1fb5ff,#bdf6ff)}.can{width:26px;height:32px;opacity:.28;filter:grayscale(1)}.can.on{opacity:1;filter:none}.can svg{width:100%;height:100%}
+.ctl{position:absolute;border:5px solid var(--ink);border-radius:50%;display:grid;place-items:center;font:400 27px/1 var(--f);color:var(--ink);background:rgba(255,243,214,.82);touch-action:none;box-shadow:3px 5px 0 rgba(23,17,15,.85)}
+.ctl.dn{translate:2px 4px;box-shadow:none;filter:brightness(1.12)}
+#cDrift{right:calc(var(--sr) + 18px);bottom:calc(var(--sb) + 16px);width:116px;height:116px;background:rgba(255,90,31,.92);color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;font-size:36px}
+#cDrift.l1{background:#25b8ff}#cDrift.l2{background:#ffc21a}#cDrift.l3{background:#b05cff}
+#cNos{right:calc(var(--sr) + 146px);bottom:calc(var(--sb) + 14px);width:86px;height:86px;background:rgba(31,181,255,.88)}#cNos.off{background:rgba(190,185,176,.6)}#cNos.win{background:#ffe14d;animation:pulse .16s infinite alternate}
+#cItem{right:calc(var(--sr) + 112px);bottom:calc(var(--sb) + 112px);width:82px;height:82px;background:rgba(255,243,214,.9)}#cItem.off{opacity:.45}#cItem svg{width:52px;height:52px}#cItem2{position:absolute;right:-10px;top:-10px;width:36px;height:36px;border:3px solid var(--ink);border-radius:50%;background:var(--bone);padding:3px}#cItem2 svg{width:100%;height:100%}
+#cBrake{left:calc(var(--sl) + 18px);top:calc(var(--st) + 122px);width:60px;height:60px;font-size:19px}
+#steer{position:absolute;left:0;bottom:0;width:46%;height:calc(100% - 190px - var(--st));touch-action:none}
+#sBase{position:absolute;width:168px;height:62px;border:5px solid var(--ink);border-radius:34px;background:rgba(255,243,214,.42);translate:-50% -50%}#sBase::before{content:"";position:absolute;left:50%;top:9px;bottom:9px;width:4px;background:var(--ink);translate:-50% 0;opacity:.5}#sKnob{position:absolute;left:50%;top:50%;width:66px;height:66px;border:5px solid var(--ink);border-radius:50%;background:var(--must);translate:-50% -50%}
+.kL,.kR{bottom:calc(var(--sb) + 18px);width:92px;height:92px}.kL{left:calc(var(--sl) + 18px)}.kR{left:calc(var(--sl) + 126px)}.kL svg,.kR svg{width:46px}
+#pops{position:absolute;left:0;right:0;top:25%;display:grid;justify-items:center;gap:2px;pointer-events:none}.pop{font-size:34px;line-height:1.05;color:var(--bone);-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;transform:rotate(-3deg);animation:pop 1s both}.pop.big{font-size:60px;color:var(--must);-webkit-text-stroke:12px var(--ink)}.pop.bad{color:#ff6b5e}.pop.cool{color:#6fe6ff}
+#cnt{position:absolute;left:50%;top:40%;translate:-50% -50%;font-size:150px;color:var(--must);-webkit-text-stroke:18px var(--ink);paint-order:stroke fill;white-space:nowrap}#cnt.z{animation:zoom .8s both}
+#warn{position:absolute;left:50%;top:calc(var(--st) + 46px);translate:-50% 0;background:var(--red);color:#fff;border:4px solid var(--ink);padding:5px 14px;font-size:22px;transform:skewX(-10deg);animation:pulse .2s infinite alternate;white-space:nowrap}
+.tag{position:absolute;left:0;top:0;font-size:19px;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;white-space:nowrap;pointer-events:none}
+#hint{position:absolute;left:0;right:0;top:calc(var(--st) + 50px);display:flex;justify-content:center;pointer-events:none}#hint p{margin:0;background:var(--ink);font:600 15px/1.4 var(--b);padding:7px 13px;border-radius:7px;max-width:44%;text-align:center}
+@keyframes pop{0%{scale:.2;opacity:0}14%{scale:1.18;opacity:1}24%{scale:1}78%{scale:1;opacity:1}100%{scale:1;opacity:0;translate:0 -22px}}@keyframes zoom{0%{scale:2.4;opacity:0}22%{scale:1;opacity:1}80%{opacity:1}100%{scale:.8;opacity:0}}@keyframes pulse{to{filter:brightness(1.3);scale:1.05}}
+#stage.tall #map{right:calc(var(--sr) + 12px);top:calc(var(--st) + 62px);width:96px;height:96px}#stage.tall #net{top:calc(var(--st) + 164px)}#stage.tall #gaugebox{bottom:calc(var(--sb) + 226px);width:52%}#stage.tall #cNos{right:calc(var(--sr) + 24px);bottom:calc(var(--sb) + 144px)}#stage.tall #cItem{right:calc(var(--sr) + 128px);bottom:calc(var(--sb) + 104px)}#stage.tall #hint p{max-width:88%}#stage.tall #hint{top:calc(var(--st) + 178px)}#stage.tall .kR{left:calc(var(--sl) + 112px)}#stage.tall #cnt{font-size:104px}
+</style>
+<div id="hud" hidden>
+  <div id="rank"><b id="hRank">1</b><span class="o" id="hOf">/6</span></div><div id="lap" class="o"></div><div id="time" class="o"></div>
+  <canvas id="map" width="224" height="224"></canvas><div id="net" hidden></div>
+  <div id="tags"></div><div id="pops" aria-live="polite"></div><div id="cnt" hidden></div><div id="warn" hidden></div><div id="hint" hidden><p id="hintT"></p></div>
+  <div id="gaugebox"><div id="spd" class="o"><span id="hSpd">0</span><small>KM/H</small></div><div id="cans"><div id="gauge"><i id="hG"></i></div><div class="can" id="can0"></div><div class="can" id="can1"></div></div></div>
+  <div id="steer"><div id="sBase"><div id="sKnob"></div></div></div>
+  <button class="ctl kL" id="kL" aria-label="左转" hidden></button><button class="ctl kR" id="kR" aria-label="右转" hidden></button>
+  <button class="ctl" id="cBrake">刹</button><button class="ctl off" id="cItem" aria-label="使用道具"><span id="cI"></span><span id="cItem2" hidden></span></button><button class="ctl off" id="cNos">氮气</button><button class="ctl" id="cDrift">漂移</button>
+  <button class="sq" id="bPause" aria-label="暂停"></button>
+</div>
+
+<style>
+.mod{position:absolute;inset:0;display:grid;place-items:center;background:rgba(23,17,15,.55);padding:calc(var(--st) + 10px) calc(var(--sr) + 14px) calc(var(--sb) + 10px) calc(var(--sl) + 14px)}
+.mod .card{width:min(460px,100%);max-height:100%;overflow-y:auto;display:grid;gap:11px;touch-action:pan-y}.mod h2{font:400 34px/1 var(--f);margin:0}
+.set{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}.set .btn{min-width:108px}
+#rl{display:grid;gap:5px;margin:0;padding:0;list-style:none}#rl li{display:flex;gap:10px;align-items:center;border:3px solid var(--ink);border-radius:7px 4px 8px 4px;background:#fff;padding:3px 10px;font-weight:600;font-size:16px}#rl li.me{background:var(--must)}#rl b{font:400 24px/1.1 var(--f);width:26px}#rl span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rl em{font-style:normal;font-variant-numeric:tabular-nums}
+#rBest{margin:0;font-size:15px;font-weight:600}#mEnd .side{display:grid;gap:11px;align-content:end}#stage:not(.tall) #mEnd .card{width:min(720px,100%);grid-template-columns:minmax(0,1fr) 210px;align-items:end;padding:12px 14px}#stage:not(.tall) #mEnd h2{grid-column:1/-1}#stage:not(.tall) #rl{gap:4px}#stage:not(.tall) #rl li{padding:1px 10px}#stage:not(.tall) #mEnd .row{flex-direction:column;align-items:stretch}
+#toast{position:absolute;left:50%;top:calc(var(--st) + 74px);translate:-50% 0;background:var(--ink);color:var(--bone);font-weight:600;padding:9px 16px;border-radius:8px;max-width:86%;text-align:center;z-index:9}
+#wipe{position:absolute;inset:-2px;background:var(--ink);pointer-events:none;clip-path:polygon(0 0,0 0,0 100%,0 100%);transition:clip-path .28s steps(9);z-index:8;display:grid;place-items:center;color:var(--must);font:400 40px var(--f)}#wipe.on{clip-path:polygon(0 0,118% 0,100% 100%,0 100%);pointer-events:auto}
+</style>
+<div class="mod" id="mPause" hidden><div class="card"><h2 id="mpT">停一下</h2><button class="btn hot" id="bResume">继续</button><button class="btn alt sm" id="bSet2">设置</button><button class="btn alt sm" id="bQuit">退出比赛</button></div></div>
+<div class="mod" id="mEnd" hidden><div class="card"><h2 id="eT">完赛</h2><ol id="rl"></ol><div class="side"><p id="rBest"></p><div class="row"><button class="btn hot" id="bAgain">再来一局</button><button class="btn alt" id="bLeave">回车库</button></div></div></div></div>
+<div class="mod" id="mSet" hidden style="z-index:7"><div class="card"><h2>设置</h2>
+  <div class="set"><span>音乐</span><button class="btn alt sm" id="sMus"></button></div><div class="set"><span>音效</span><button class="btn alt sm" id="sSfx"></button></div>
+  <div class="set"><span>转向方式</span><button class="btn alt sm" id="sSteer"></button></div><div class="set"><span>比赛画面</span><button class="btn alt sm" id="sRot"></button></div><div class="set"><span>画质</span><button class="btn alt sm" id="sQ"></button></div>
+  <button class="btn" id="bSetOk">好了</button></div></div>
+<style>
+#qr{display:flex;gap:12px;align-items:center;margin-top:10px;font-size:14px}#qr canvas{width:148px;height:148px;flex:none;border:4px solid var(--ink);border-radius:8px;image-rendering:pixelated}#qr b{display:block;font:400 46px/1.1 var(--f)}#lob{margin-top:10px}
+#code{width:100%;flex:1;height:56px;border:4px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;text-align:center;font:400 30px/1 var(--f);letter-spacing:.14em;-webkit-user-select:text;user-select:text}#code::placeholder{font-size:20px;letter-spacing:0;color:#6b5f58}#nMsg{margin:0;font-weight:600;min-height:1.5em}
+@media (min-aspect-ratio:1/1){#qr canvas{width:120px;height:120px}#qr b{font-size:36px}}
+</style>
+<div class="mod" id="mNet" hidden style="z-index:6"><div class="card"><h2>双机联机</h2><p id="nMsg" role="status"></p><button class="btn hot" id="nMake">开房间</button><div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 位房号" aria-label="4 位房号" autocomplete="off"><button class="btn" id="nJoin">加入</button></div><button class="btn alt sm" id="nCancel">取消</button></div></div>
+<div id="toast" role="status" hidden></div><div id="wipe"></div>
+</div>
+<script>window.RUST_RTC=true</script>
+<script src="lib/three.min.js"></script>
+<script src="lib/peerjs.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js"><\/script>')</script>
+<script type="module">
+if (window.THREE) import('./js/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
+else document.getElementById('cDesc').textContent = '3D 引擎没加载出来，检查网络后刷新页面';
+</script>
+</body>
+</html>

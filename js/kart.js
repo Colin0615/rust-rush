@@ -1,0 +1,157 @@
+// 单车物理：转向、漂移蓄气、出弯小喷、氮气、腾空、撞墙
+import { clamp, lerp, damp, wrapA, mod } from './util.js';
+
+export const CARS = [
+  { id: 'scorpion', name: '沙蝎', driver: '莫霍克·阿炮', desc: '均衡底盘，漂移角度最好控制', top: 1.0, acc: 1.0, turn: 1.04, charge: 1.0, mass: 1.0, bars: [3, 3, 4, 3] },
+  { id: 'rhino', name: '铁犀', driver: '电视头 K9', desc: '自带推土铲，撞谁谁飞', top: 1.025, acc: 0.86, turn: 0.95, charge: 0.92, mass: 1.7, bars: [4, 2, 2, 5] },
+  { id: 'hornet', name: '疯蜂', driver: '护目镜狗子', desc: '轻、灵、攒气快，怕被撞', top: 0.98, acc: 1.16, turn: 1.1, charge: 1.18, mass: 0.75, bars: [2, 5, 5, 1] },
+  { id: 'hammer', name: '锤头', driver: '仙人掌镖客', desc: '极速最高，直线王，弯里要会漂', top: 1.045, acc: 0.94, turn: 0.96, charge: 1.02, mass: 1.15, bars: [5, 3, 2, 4] },
+];
+export const COLORS = [
+  { name: '熔橙', a: 0xff6a1f, b: 0x2b2f38 }, { name: '蓝绿', a: 0x12b5a5, b: 0xf3e3bf }, { name: '芥黄', a: 0xffc21a, b: 0x2b2522 },
+  { name: '猩红', a: 0xe2323f, b: 0xf0e2c4 }, { name: '骨白', a: 0xf1e4c8, b: 0xc9462c }, { name: '酸紫', a: 0x9a4fe0, b: 0xd9f04a },
+];
+
+export const TOP = 44, GRAV = 26;
+const _l = {};
+
+export function newKart(car) {
+  return {
+    car, x: 0, y: 0, z: 0, vy: 0, h: 0, m: 0, sp: 0, st: 0, s: 0, d: 0, prog: 0, gy: 0,
+    air: false, airT: 0, drift: 0, driftT: 0, slip: 0, lvl: 0, relT: 0, win: 0, winL: 0,
+    gauge: 0, cans: 0, bT: 0, bP: 0, bolts: 0, items: [], roll: 0,
+    stun: 0, stunK: '', goo: 0, emp: 0, dust: 0, shield: 0, rocket: 0, mag: 0, magTo: -1, pull: 0, inv: 0,
+    draft: 0, trick: 0, tricked: false, fall: 0, wallT: 0, wrong: 0, topMul: 1, pitch: 0, roll3: 0, braking: false, off: false, ice: false, jumpY: 0, combo: 0, comboT: 0, prevDrift: false,
+  };
+}
+
+export function placeKart(k, T, s, d) {
+  const o = {}; T.at(s, d, o);
+  k.x = o.x; k.y = o.y; k.z = o.z; k.gy = o.y; k.h = k.m = o.a; k.s = mod(s, T.N); k.d = d; k.vy = 0; k.air = false; k.drift = 0; k.slip = 0;
+}
+
+export function boost(k, t, p) { if (k.bT <= 0 || p >= k.bP) k.bP = p; k.bT = Math.max(k.bT, t); }
+
+export function addGauge(k, v) {
+  k.gauge += v;
+  if (k.gauge >= 1) { if (k.cans < 2) { k.cans++; k.gauge -= 1; return true; } k.gauge = 1; }
+  return false;
+}
+
+// out(type, data) 收集表现事件
+export function stepKart(k, inp, T, dt, out) {
+  const C = CARS[k.car];
+  for (const t of ['stun', 'goo', 'emp', 'dust', 'shield', 'rocket', 'mag', 'pull', 'inv', 'win', 'wallT', 'relT', 'comboT']) if (k[t] > 0) k[t] = Math.max(0, k[t] - dt);
+  if (k.bT > 0) { k.bT -= dt; if (k.bT <= 0) { k.bT = 0; k.bP = 0; } }
+
+  if (k.fall > 0) { // 掉崖：短暂下落后放回赛道
+    k.fall -= dt; k.vy -= GRAV * dt; k.y += k.vy * dt; k.x += Math.sin(k.m) * k.sp * 0.4 * dt; k.z += Math.cos(k.m) * k.sp * 0.4 * dt;
+    if (k.fall <= 0) { let s = Math.round(k.s); const back = T.gapC >= 0 ? mod(T.gapC + T.gapH + 4, T.N) : s; const p0 = k.s; s = back; k.prog += ((s - p0 + T.N * 1.5) % T.N) - T.N / 2; placeKart(k, T, s, 0); k.y += 3; k.sp = 14; k.inv = 2; k.fall = 0; k.bT = 0; out('respawn'); }
+    return;
+  }
+
+  const ctrl = k.stun <= 0 && k.goo <= 0;
+  const steer = ctrl ? clamp(inp.steer, -1, 1) : 0;
+  k.st = damp(k.st, steer, 13, dt);
+
+  // —— 漂移状态机 ——
+  if (ctrl && inp.drift && !k.prevDrift && k.air && k.airT > 0.05 && !k.tricked && k.jumpY > 0.5) { k.tricked = true; k.trick = 1; out('trick'); }
+  if (ctrl && !k.air && inp.drift && !k.drift && Math.abs(k.st) > 0.22 && k.sp > 15 && !k.rocket) { k.drift = Math.sign(k.st); k.driftT = 0; k.lvl = 0; k.slip = 0; out('drift'); }
+  k.prevDrift = inp.drift;
+  if (k.drift && (!inp.drift || !ctrl || k.sp < 11)) endDrift(k, ctrl && k.sp >= 11, out);
+
+  // —— 小喷 / 氮气 ——
+  if (ctrl && inp.nitro) {
+    if (k.win > 0) { boost(k, 0.55 + 0.2 * k.winL, 0.3); k.win = 0; k.combo = k.comboT > 0 ? k.combo + 1 : 1; k.comboT = 4; if (addGauge(k, 0.08 + 0.03 * Math.min(4, k.combo))) out('can'); out('spray', k.combo); }
+    else if (k.cans > 0 && k.emp <= 0 && !k.air) { k.cans--; boost(k, 2.7, 0.36); out('nitro'); }
+  }
+
+  // —— 目标极速 ——
+  let max = TOP * C.top * k.topMul * (1 + Math.min(10, k.bolts) * 0.006);
+  if (k.off && k.bT <= 0 && !k.rocket) max *= 0.6;
+  if (k.drift) max *= 0.965;
+  if (k.emp > 0) max *= 0.62;
+  if (k.pull > 0) max *= 0.84;
+  if (k.mag > 0) max *= 1.3;
+  if (k.bT > 0 && k.emp <= 0) max *= 1 + k.bP;
+  if (k.rocket > 0) max = TOP * 1.55;
+  if (k.stun > 0) max = 4;
+  if (k.goo > 0) max = 0;
+  k.braking = ctrl && inp.brake;
+  if (k.braking) { k.sp -= (k.sp > 0 ? 44 : 9) * dt; k.sp = Math.max(k.sp, -11); }
+  else if (k.goo > 0) k.sp = damp(k.sp, 0, 7, dt);
+  else if (k.sp < max) { const boosted = k.bT > 0 || k.rocket > 0 || k.mag > 0; k.sp += (boosted ? 46 : 25 * C.acc * (1 - k.sp / (max * 1.06)) + 3) * dt * (inp.gas === 0 ? 0 : 1); if (k.sp > max) k.sp = max; }
+  else k.sp -= Math.min((k.off ? 34 : 13) * dt, k.sp - max);
+
+  // —— 转向 ——
+  const v = Math.abs(k.sp), dirSign = k.sp < 0 ? -1 : 1;
+  if (k.air) { k.h -= k.st * 0.5 * dt; k.m -= k.st * 0.35 * dt; }
+  else if (k.drift) {
+    k.driftT += dt;
+    const inw = k.st * k.drift, rate = (0.74 + (inw > 0 ? 0.92 : 0.7) * inw) * C.turn * (k.ice ? 0.86 : 1);
+    const target = 0.40 + 0.30 * Math.max(0, inw) + (k.ice ? 0.16 : 0);
+    k.slip = damp(k.slip, target, 5.5, dt);
+    k.m -= k.drift * rate * dt; k.h = k.m - k.drift * k.slip;
+    if (addGauge(k, (0.10 + 0.36 * k.slip) * (k.sp / TOP) * C.charge * dt)) out('can');
+    const L = k.driftT > 2.1 ? 3 : k.driftT > 1.25 ? 2 : k.driftT > 0.55 ? 1 : 0;
+    if (L > k.lvl) { k.lvl = L; out('lvl', L); }
+  } else {
+    const f = clamp(v / 11, 0, 1) * lerp(1, 0.68, clamp(v / 60, 0, 1));
+    k.h -= k.st * 1.62 * C.turn * f * dirSign * dt;
+    const grip = k.ice ? 2.6 : k.relT > 0 ? 5 : 10, df = wrapA(k.h - k.m);
+    k.m += df * (1 - Math.exp(-grip * dt));
+    if (k.relT > 0) k.h -= df * (1 - Math.exp(-4 * dt));
+    k.sp -= Math.abs(k.st) * v * 0.028 * dt * 2;
+  }
+
+  // —— 位移 ——
+  k.x += Math.sin(k.m) * k.sp * dt; k.z += Math.cos(k.m) * k.sp * dt;
+  const ps = k.s; T.locate(k.x, k.z, k.s, _l);
+  let ds = _l.s - ps; if (ds > T.N / 2) ds -= T.N; else if (ds < -T.N / 2) ds += T.N;
+  k.s = _l.s; k.d = _l.d; k.prog += ds; k.ice = !!_l.ice && !k.air;
+  k.off = !k.air && Math.abs(k.d) > _l.hw + 0.4;
+
+  // —— 护栏 ——
+  const lim = k.d > 0 ? _l.wr - 1.15 : _l.wl - 1.15, over = Math.abs(k.d) - lim;
+  if (over > 0) {
+    const sd = Math.sign(k.d); // 右正；右向量 = (-cos, sin)
+    k.x += Math.cos(_l.a) * over * sd; k.z -= Math.sin(_l.a) * over * sd; k.d = sd * lim;
+    const rel = wrapA(k.m - _l.a), into = -Math.sin(rel) * sd * Math.sign(k.sp || 1); // 朝墙的分量
+    if (into > 0) {
+      const hit = into * v;
+      if (hit > 5 && k.wallT <= 0) { out('wall', hit); k.wallT = 0.25; }
+      if (k.drift && into > 0.42) endDrift(k, false, out);
+      k.sp *= 1 - clamp(into * into * 1.1 + 0.25 * dt, 0, 0.8);
+      const fwd = Math.cos(rel) >= 0 ? _l.a : _l.a + Math.PI, away = fwd + sd * 0.05 * (Math.cos(rel) >= 0 ? 1 : -1);
+      const turn = wrapA(away - k.m); k.m += turn; k.h += wrapA(away - k.h) * (k.drift ? 0.12 : 0.35);
+    }
+  }
+
+  // —— 竖直方向 ——
+  const g = _l.y, prevG = k.gy; k.gy = g;
+  if (k.air) {
+    k.vy -= GRAV * dt; k.y += k.vy * dt; k.airT += dt; k.jumpY = Math.max(k.jumpY, k.y - Math.max(g, k.y - 9));
+    if (g < -500 ? k.y < T.y[_l.i] - 5 : k.y < g - 6) { k.fall = 0.9; out('fall'); endDrift(k, false, out); return; }
+    if (k.y <= g) {
+      if (g - k.y > 2.4 && k.airT > 0.2) { k.fall = 0.5; out('fall'); return; } // 撞崖壁
+      k.y = g; const hard = -k.vy; k.air = false; k.vy = 0;
+      if (k.airT > 0.3) out('land', hard);
+      if (k.tricked) { boost(k, 0.9, 0.28); if (addGauge(k, 0.15)) out('can'); out('trickland'); }
+      k.tricked = false; k.airT = 0; k.jumpY = 0;
+    }
+  } else {
+    const slope = prevG > -500 && g > -500 ? (g - prevG) / dt : 0;
+    if (g < k.y - 0.55 || (g < k.y - 0.02 && k.vy > 5 && slope < k.vy - 8)) { k.air = true; k.airT = 0; k.jumpY = 0; k.vy = Math.max(0, k.vy); k.y += k.vy * dt; if (k.drift) endDrift(k, true, out); if (k.vy > 4) out('jump'); }
+    else { k.y = g; k.vy = clamp(slope, -14, 13); }
+  }
+  k.trick = Math.max(0, k.trick - dt * 1.7);
+  const facing = Math.cos(wrapA(k.m - _l.a)) * Math.sign(k.sp || 1); k.wrong = facing < -0.3 && v > 6 ? k.wrong + dt : 0;
+}
+
+export function endDrift(k, good, out) {
+  if (!k.drift) return;
+  k.drift = 0; k.relT = 0.3;
+  if (good && k.lvl > 0) { boost(k, [0, 0.35, 0.6, 1.0][k.lvl], [0, 0.18, 0.22, 0.27][k.lvl]); k.win = 0.6; k.winL = k.lvl; out('mini', k.lvl); }
+  else if (good && k.driftT > 0.3) { k.win = 0.5; k.winL = 0; out('window'); }
+  k.lvl = 0; k.slip = 0;
+}
