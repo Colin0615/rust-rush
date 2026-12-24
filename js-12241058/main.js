@@ -13,6 +13,13 @@ import { ICON } from './icons.js';
 
 const RTC = !!window.RUST_RTC; // 独立网页版：不经过 Claude，手机之间直连
 
+// 家长锁：仓库里只放密钥的 PBKDF2 摘要。没解锁的手机不能单人玩、不能开房，只能加入家长的房间
+const LOCK = RTC && window.RUST_LOCK || null, normKey = k => String(k || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+async function checkKey(k) {
+  k = normKey(k); if (!LOCK || k.length !== 12) return false;
+  try { const e = new TextEncoder(), b = await crypto.subtle.importKey('raw', e.encode(k), 'PBKDF2', false, ['deriveBits']), d = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: e.encode(LOCK.salt), iterations: LOCK.it }, b, 256); return [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('') === LOCK.hash; } catch { return false; }
+}
+
 const T3 = window.THREE, $ = id => document.getElementById(id), hex = h => '#' + h.toString(16).padStart(6, '0');
 const store = { get(k, d) { try { const v = localStorage.getItem('rust.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('rust.' + k, JSON.stringify(v)); } catch {} } };
 const S = Object.assign({ car: 0, col: 0, nick: '', trk: 0, mode: 'item', laps: 3, ai: 4, mus: true, sfx: true, steer: 'pad', rot: 'auto', q: 'auto', runs: 0 }, store.get('cfg', {}));
@@ -38,7 +45,8 @@ class Game {
 
   async init() {
     try { await Promise.race([document.fonts.load(`40px ${FONT}`, '废铁狂飙二手轮胎只炸过一次胖姐机油喝了上头请勿饮用前方急弯遗嘱提备好诚聘拆车工先从你这台起无事故天刚擦掉重写的老板跑路价氮气买罐加站没有枪终点快到骗还两圈漂移'), new Promise(r => setTimeout(r, 2600))]); } catch {}
-    textures(); this.setWorld(S.trk); this.showCars([{ car: S.car, col: S.col }]); this.ui(); $('bSolo').disabled = $('bNet').disabled = false; this.loop = this.loop.bind(this); this.last = performance.now(); requestAnimationFrame(this.loop);
+    textures(); this.setWorld(S.trk); this.showCars([{ car: S.car, col: S.col }]); this.ui(); this.par = !LOCK; if (LOCK) await this.lockInit(); $('bSolo').disabled = $('bNet').disabled = false; this.loop = this.loop.bind(this); this.last = performance.now(); requestAnimationFrame(this.loop);
+    if (RTC) addEventListener('hashchange', () => { if (/^#(parent-.+|\d{4})$/.test(location.hash) && !this.net && !this.race) location.reload(); });
     if (RTC) { this.roomTried = true; const k = /^#(\d{4})$/.exec(location.hash); if (k) this.rtcUi(k[1]); } else openRoom().then(room => { this.roomTried = true; if (!room) return this.netUi(); this.net = new Net(room); this.net.onChange = () => (this.netDirty = true); this.netDirty = true; if (this.wantNet) { this.wantNet = false; this.goNet(); } });
   }
   setWorld(i) { if (this.world && this.worldI === i) { applyPalette(TRACKS[i].pal, TRACKS[i].night); return; } if (this.world) { this.scene.remove(this.world.root); this.world.dispose(); } this.world = new World(getTrack(i)); this.worldI = i; this.scene.add(this.world.root); this.world.setLamps(0); }
@@ -74,25 +82,39 @@ class Game {
     clearInterval(this.hintI); $('hint').hidden = true; this.race = null; $('hud').hidden = true; $('mEnd').hidden = $('mPause').hidden = true; audio.music(null); audio.engine(null, false, 999); this.clearModels(); if (this.world.traf.length) { this.world.traf.forEach(m => this.world.root.remove(m)); this.world.traf = []; }
     if (this.online && this.net) { const host = this.isHost(); this.net.end(); this.net.set({ st: to === 'home' ? 0 : 1, rdy: 0, ...(host || to === 'home' ? { race: null } : {}) }); } if (to === 'home') this.dropNet(); this.go(to);
   }
-  solo() { const grid = [{ p: 'me', nm: S.nick || '你', car: S.car, col: S.col }], used = new Set([S.col]); for (let i = 0; i < S.ai; i++) { let c = i; while (used.has(c % 6) && used.size < 6) c++; used.add(c % 6); grid.push({ p: null, nm: AI_NAMES[i], car: (S.car + 1 + i) % 4, col: c % 6 }); } const me = grid.shift(); grid.push(me); this.begin({ trk: S.trk, mode: S.mode, laps: S.laps, seed: (Math.random() * 1e9) | 0, grid }, false); }
+  solo() { if (!this.par) return; const grid = [{ p: 'me', nm: S.nick || '你', car: S.car, col: S.col }], used = new Set([S.col]); for (let i = 0; i < S.ai; i++) { let c = i; while (used.has(c % 6) && used.size < 6) c++; used.add(c % 6); grid.push({ p: null, nm: AI_NAMES[i], car: (S.car + 1 + i) % 4, col: c % 6 }); } const me = grid.shift(); grid.push(me); this.begin({ trk: S.trk, mode: S.mode, laps: S.laps, seed: (Math.random() * 1e9) | 0, grid }, false); }
 
   // ——— 联机流程 ———
   isHost() { const h = this.net && this.net.host; return !!h && h.me; }
+  async lockInit() {
+    const h = /^#parent-([A-Za-z0-9-]+)$/.exec(location.hash); if (h) history.replaceState(null, '', location.pathname + location.search); this.par = await checkKey(h ? h[1] : store.get('pkey', ''));
+    if (h && this.par) store.set('pkey', normKey(h[1])); this.parUi(); if (h) this.toast(this.par ? '家长模式已开启，这台手机可以开房间' : '家长链接不对，核对一下', 3600);
+  }
+  parUi() { const p = this.par; $('bSolo').hidden = !p; $('nMake').hidden = !p; $('sPar').textContent = p ? '已解锁' : '未解锁'; $('bNet').textContent = p ? '双机联机' : '加入家长的房间'; }
+  async parTry() { const k = $('pKey').value; $('pMsg').textContent = '核对中…'; if (await checkKey(k)) { store.set('pkey', normKey(k)); this.par = true; this.parUi(); $('mPar').hidden = true; this.toast('家长模式已开启'); } else $('pMsg').textContent = '家长码不对'; $('pKey').value = ''; }
+  // 孩子的手机：家长断开就冻结，等 60 秒没回来就退出；家长主动退出则立刻结束。返回 true 表示已退出
+  guard() {
+    if (!LOCK || this.par || !this.online || !this.net) { this.frozen = false; return false; } const N = this.net, now = Date.now();
+    const kick = t => { this.frozen = false; this.gone = 0; $('mGone').hidden = true; if (this.race) this.leave('home'); else { this.dropNet(); this.closeAll(); this.go('home'); } this.toast(t, 4500); return true; };
+    if (N.dead) return this.starting ? false : kick(N.dead === 'full' ? '房间满了' : '家长退出了，今天先玩到这儿'); if (N.room.connected()) { if (this.frozen) { this.frozen = false; $('mGone').hidden = true; } this.gone = 0; return false; }
+    this.gone = this.gone || now; const s = (now - this.gone) / 1000; if (s > 1.5 && !this.frozen) { this.frozen = true; this.clearInput(); $('mGone').hidden = false; } if (this.frozen) $('gT').textContent = Math.max(0, Math.ceil(60 - s)); return s > 60 && !this.starting ? kick('家长没回来，先休息吧') : false;
+  }
   dropNet() { this.online = false; if (RTC && this.net) { const r = this.net.room; this.net = null; r.close(); history.replaceState(null, '', location.pathname + location.search); if (this.lock) { this.lock.release().catch(() => {}); this.lock = null; } } }
-  rtcUi(code) { $('mNet').hidden = false; $('nMsg').textContent = code ? '扫码成功，点「加入」进房间' : '一台开房间，另一台扫码或输房号'; $('code').value = code || ''; }
+  rtcUi(code) { $('mNet').hidden = false; $('nMsg').textContent = code ? '扫码成功，点「加入」进房间' : this.par ? '一台开房间，另一台扫码或输房号' : '让家长开房间，再扫码或输房号'; $('code').value = code || ''; }
   async rtcOpen(code) {
-    if (this.dialing) return; this.dialing = true; const b = [$('nMake'), $('nJoin')]; b.forEach(e => (e.disabled = true)); $('nMsg').textContent = code ? '正在连接…' : '正在开房间…';
+    if (this.dialing || (!code && !this.par)) return; this.dialing = true; const b = [$('nMake'), $('nJoin')]; b.forEach(e => (e.disabled = true)); $('nMsg').textContent = code ? '正在连接…' : '正在开房间…';
     try { const m = await import('./rtc.js'); try { const r = await m.RtcRoom.open(code); if ($('mNet').hidden) { r.close(); return; } this.net = new Net(r); this.net.onChange = () => (this.netDirty = true); $('mNet').hidden = true; history.replaceState(null, '', location.pathname + location.search + '#' + r.code); if (r.host) this.drawQr(r.code); if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => (this.lock = l)).catch(() => {}); this.goNet(); } catch (e) { $('nMsg').textContent = m.rtcError(e); } } finally { this.dialing = false; b.forEach(e => (e.disabled = false)); }
   }
   drawQr(code) { const q = window.qrcode(0, 'M'); q.addData(location.origin + location.pathname + '#' + code); q.make(); const n = q.getModuleCount(), c = $('qrC'), z = 6, g = c.getContext('2d'); c.width = c.height = (n + 8) * z; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#17110f'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * z, (y + 4) * z, z, z); $('qrN').textContent = code; }
   goNet() { if (RTC && !this.net) return this.rtcUi(); if (!this.net) { if (this.roomTried) { this.toast('这个窗口连不上联机通道。请在两台手机上都登录 Claude 后，从 Claude 里打开这个页面', 5200); return; } this.wantNet = true; this.toast('正在接通联机通道…'); return; } this.online = true; this.net.set({ st: 1, j: RTC && this.net.room.host ? 1 : Date.now(), rdy: 0, race: null, nm: S.nick || '车手' + (100 + Math.floor(Math.random() * 900)), car: S.car, col: S.col, cfg: { trk: S.trk, mode: S.mode, laps: S.laps, ai: S.ai } }); this.go('room'); }
   cfgNow() { if (!this.online || this.isHost()) return S; const h = this.net.host, c = h && h.p.cfg || {}; return { trk: clamp(c.trk | 0, 0, 2), mode: MODES.some(m => m.id === c.mode) ? c.mode : 'item', laps: clamp(c.laps | 0, 1, 7), ai: clamp(c.ai | 0, 0, 5) }; }
   hostStart() {
+    if (LOCK && !(this.par && this.net.room.host)) return;
     const L = this.net.lobby(), used = new Set(L.map(q => q.p.col | 0)), grid = []; let n = Math.min(S.ai, 6 - L.length), c = 0; for (let i = 0; i < n; i++) { while (used.has(c) && used.size < 6) c = (c + 1) % 6; used.add(c); grid.push([0, AI_NAMES[i], (i * 3 + 1) % 4, c]); c = (c + 1) % 6; } L.sort(() => Math.random() - 0.5).forEach(q => grid.push([q.id, String(q.p.nm || '车手').slice(0, 8), clamp(q.p.car | 0, 0, 3), clamp(q.p.col | 0, 0, 5)]));
     this.net.set({ race: { id: Math.random().toString(36).slice(2, 9), seed: (Math.random() * 1e9) | 0, trk: S.trk, mode: S.mode, laps: S.laps, grid, start: 0 } }); this.netDirty = true;
   }
   netFrame() {
-    const N = this.net; if (!N) return; if (RTC && N.dead && this.scr === 'room') { this.toast(N.dead === 'full' ? '房间满了' : '房主关了房间', 3000); this.dropNet(); this.go('home'); return; } N.tick(); const h = N.host; if (!this.online || !h) { if (this.netDirty) { this.netDirty = false; this.netUi(); } return; }
+    const N = this.net; if (!N) return; if (this.guard()) return; if (RTC && N.dead && this.scr === 'room') { this.toast(N.dead === 'full' ? '房间满了' : '房主关了房间', 3000); this.dropNet(); this.go('home'); return; } N.tick(); const h = N.host; if (!this.online || !h) { if (this.netDirty) { this.netDirty = false; this.netUi(); } return; }
     const rc = h.p.race;
     if (rc && rc.id && Array.isArray(rc.grid) && rc.grid.length <= 6 && this.scr === 'room' && !this.starting && rc.id !== this.lastRid && rc.grid.some(g => g[0] === N.me)) { this.lastRid = rc.id; this.hostId = h.id; this.begin({ id: rc.id, seed: rc.seed | 0, trk: clamp(rc.trk | 0, 0, 2), mode: MODES.some(m => m.id === rc.mode) ? rc.mode : 'item', laps: clamp(rc.laps | 0, 1, 7), grid: rc.grid.map(g => ({ p: g[0] ? String(g[0]) : null, nm: String(g[1]).slice(0, 8), car: clamp(g[2] | 0, 0, 3), col: clamp(g[3] | 0, 0, 5) })) }, true); this.loadT = Date.now(); return; }
     if (this.race) {
@@ -103,7 +125,7 @@ class Game {
     if (this.netDirty) { this.netDirty = false; this.netUi(); }
   }
   netUi() {
-    const N = this.net; if (this.scr === 'home') { const w = N && N.list.some(q => q.p.st >= 1); $('bNet').textContent = w ? '加入对局' : '双机联机'; if (w && !this.told) { this.told = true; this.toast('另一台手机在车库等你', 3000); } if (!w) this.told = false; }
+    const N = this.net; if (this.scr === 'home') { const w = N && N.list.some(q => q.p.st >= 1); $('bNet').textContent = w ? '加入对局' : this.par === false ? '加入家长的房间' : '双机联机'; if (w && !this.told) { this.told = true; this.toast('另一台手机在车库等你', 3000); } if (!w) this.told = false; }
     if (this.scr === 'room') this.roomUi();
   }
 
@@ -113,7 +135,7 @@ class Game {
     const on = (id, f) => $(id).addEventListener('click', () => { audio.start(); audio.mute(S.sfx, S.mus); audio.play('ui'); f(); });
     const car = d => { S.car = mod(S.car + d, 4); save(); this.garage(); }; on('bPrev', () => car(-1)); on('bNext', () => car(1)); on('bSolo', () => { this.online = false; this.go('room'); }); on('bNet', () => this.goNet());
     on('bBack', () => { if (this.online && this.net) { this.net.set({ st: 0, race: null, rdy: 0 }); this.dropNet(); } this.go('home'); });
-    if (RTC) { on('nMake', () => this.rtcOpen()); on('nJoin', () => { const v = $('code').value.trim(); if (/^\d{4}$/.test(v)) this.rtcOpen(v); else $('nMsg').textContent = '房号是 4 位数字'; }); on('nCancel', () => ($('mNet').hidden = true)); const mine = (k, n) => () => { S[k] = (S[k] + 1) % n; save(); this.net.set({ car: S.car, col: S.col }); this.netDirty = true; this.garage(); this.roomUi(); }; on('lCar', mine('car', 4)); on('lCol', mine('col', 6)); } on('bGo', () => { if (!this.online) return this.solo(); if (this.isHost()) this.hostStart(); else { this.net.set({ rdy: this.net.st.rdy ? 0 : 1 }); this.netDirty = true; } });
+    if (RTC) { on('nMake', () => this.rtcOpen()); on('nJoin', () => { const v = $('code').value.trim(); if (/^\d{4}$/.test(v)) this.rtcOpen(v); else $('nMsg').textContent = '房号是 4 位数字'; }); on('nCancel', () => ($('mNet').hidden = true)); if (LOCK) { on('sPar', () => { if (this.par) { store.set('pkey', ''); this.par = false; this.parUi(); if (this.net) this.dropNet(); $('mSet').hidden = true; if (this.race) this.leave('home'); else this.go('home'); this.toast('这台手机已上锁'); } else { $('pMsg').textContent = '输入 12 位家长码'; $('mPar').hidden = false; } }); on('pOk', () => this.parTry()); on('pNo', () => ($('mPar').hidden = true)); } const mine = (k, n) => () => { S[k] = (S[k] + 1) % n; save(); this.net.set({ car: S.car, col: S.col }); this.netDirty = true; this.garage(); this.roomUi(); }; on('lCar', mine('car', 4)); on('lCol', mine('col', 6)); } on('bGo', () => { if (!this.online) return this.solo(); if (this.isHost()) this.hostStart(); else { this.net.set({ rdy: this.net.st.rdy ? 0 : 1 }); this.netDirty = true; } });
     on('bSet', () => this.setUi(true)); on('bSet2', () => this.setUi(true)); on('bSetOk', () => { $('mSet').hidden = true; this.layout(); this.steerMode(); }); on('bPause', () => this.pause(true)); on('bResume', () => this.pause(false)); on('bQuit', () => this.leave(this.online ? 'room' : 'home')); on('bLeave', () => this.leave('home')); on('bAgain', () => { if (this.online) this.leave('room'); else { $('mEnd').hidden = true; this.race = null; this.solo(); } });
     $('nick').addEventListener('input', e => { S.nick = e.target.value.trim().slice(0, 8); save(); });
     const cyc = (id, k, vals) => on(id, () => { S[k] = vals[(vals.indexOf(S[k]) + 1) % vals.length]; save(); audio.mute(S.sfx, S.mus); this.setUi(true); }); cyc('sMus', 'mus', [true, false]); cyc('sSfx', 'sfx', [true, false]); cyc('sSteer', 'steer', ['pad', 'keys']); cyc('sRot', 'rot', ['auto', 'off']); cyc('sQ', 'q', ['auto', 'high', 'low']);
@@ -164,13 +186,14 @@ class Game {
   // ——— 每帧 ———
   loop(ts) {
     requestAnimationFrame(this.loop); const raw = (ts - this.last) / 1000; this.last = ts; if (!(raw > 0)) return; const dt = Math.min(raw, 0.1); this.t += dt; this.quality(raw * 1000); this.netFrame();
-    if (this.race) { this.cam.view && this.cam.clearViewOffset(); this.raceFrame(dt); } else if (this.show.length) this.menuFrame(dt); audio.tick(); this.fx.update(dt); this.post.render(this.scene, this.cam, this.t);
+    if (this.race) { this.cam.view && this.cam.clearViewOffset(); this.raceFrame(dt); } else if (this.show.length) this.menuFrame(dt); if (!this.frozen) { audio.tick(); this.fx.update(dt); } this.post.render(this.scene, this.cam, this.t);
   }
   quality(ms) { // 自动降分辨率；若降了也没变快（系统锁 30 帧），就恢复
     if (S.q !== 'auto' || document.hidden || ms > 200) return; this.ft += (ms - this.ft) * 0.04; if (++this.ftN < 110) return; const max = Math.min(devicePixelRatio || 1, 2);
     if (this.trial) { if (this.ft > this.trial.ft * 0.9) { this.pr = this.trial.pr; this.qLock++; } this.trial = null; this.ftN = 0; this.size(); return; } if (this.ft > 20.5 && this.pr > 1 && this.qLock < 2) { this.trial = { ft: this.ft, pr: this.pr }; this.pr = Math.max(1, this.pr - 0.35); this.size(); } this.ftN = 0; this.pr = Math.min(this.pr, max);
   }
   raceFrame(dt) {
+    if (this.frozen) { audio.engine(null, false, 999); return; }
     const R = this.race, T = R.T, me = R.my, k = me.k, I = this.readInput(); let target = R.t;
     if (this.online) { if (this.startLocal) target = (Date.now() - this.startLocal) / 1000; if (target - R.t > 0.6 || target < R.t - 0.6) R.t = target - Math.min(dt, 0.05); } else if (!this.paused) target = R.t + dt;
     let rem = clamp(target - R.t, 0, 0.12); while (rem > 1e-4) { const h = Math.min(rem, 1 / 50); R.step(h, I); I.nitro = I.item = false; rem -= h; } if (R.t < -5 || this.paused) I.nitro = I.item = false;
