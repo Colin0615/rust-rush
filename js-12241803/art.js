@@ -38,6 +38,22 @@ function texRoad() {
   for (let i = 0; i < 12; i++) P.hatch(40 + r() * 430, r() * S, 4 + r() * 5 | 0, 9 + r() * 13, 0.7 + (r() - 0.5) * 0.3, 4.5, 1.5, K);
   return P.tex();
 }
+function texRoadSnow() { // 压实雪面：四道车辙露出沥青，边上堆着松雪
+  const P = new Pen(512, 13), r = P.r, g = P.g, S = 512; P.fill(grey(228)); const K = 'rgba(38,34,56,.8)';
+  for (let i = 0; i < 44; i++) P.blob(r() * S, r() * S, 18 + r() * 54, `rgba(${r() < 0.5 ? '255,255,255' : '168,184,220'},${0.16 + r() * 0.2})`);
+  for (const x of [120, 206, 306, 392]) { for (let y = 0; y < S; y += 16) P.blob(x + Math.sin(y / S * TAU) * 7 + (r() - 0.5) * 7, y, 17 + r() * 7, 'rgba(104,106,132,.62)', 0.28); for (let i = 0; i < 12; i++) P.stroke([[x + (r() - 0.5) * 30, r() * S]].flatMap(q => [q, [q[0] + 2, q[1] + 24 + r() * 26], [q[0], q[1] + 60 + r() * 50]]), 2 + r() * 2.4, K); for (const o of [-22, 22]) for (let y = 0; y < S; y += 64) P.stroke([[x + o + Math.sin(y / S * TAU) * 7, y], [x + o + (r() - 0.5) * 6 + Math.sin((y + 34) / S * TAU) * 7, y + 34], [x + o + Math.sin((y + 66) / S * TAU) * 7, y + 68]], 2.6 + r() * 1.6, 'rgba(38,34,56,.62)'); }
+  for (let i = 0; i < 40; i++) { const x = r() < 0.5 ? r() * 66 : S - r() * 66, y = r() * S, R = 6 + r() * 14; P.blob(x + 2, y + 3, R + 2.6, 'rgba(48,46,76,.75)', 0.2); P.blob(x, y, R, '#fff', 0.2); }
+  for (let i = 0; i < 16; i++) P.hatch(r() * S, r() * S, 4 + r() * 5 | 0, 10 + r() * 16, 0.7, 5, 1.6, K); for (let i = 0; i < 30; i++) P.blob(r() * S, r() * S, 1 + r() * 2.4, 'rgba(48,46,76,.5)');
+  return P.tex();
+}
+const SIGNS_A = [
+  ['旭川駅', '本日 大雪 列車遅延中', '#24345e', '#fff6df'], ['旭橋', '石狩川を渡れ', '#2f5e46', '#fff3d6'], ['旭川醤油拉麺', '湯気で前が見えない', '#e2323f', '#fff3d6'], ['氷点下41度', '明治三十五年 日本最寒記録', '#19a0c8', '#fff6df'],
+  ['除雪車出動中', '抜いたら負け', '#ffc21a', '#1c1412'], ['成吉思汗', '吹雪でも外で焼く', '#b5402c', '#fff3d6'], ['企鵝散歩中', '道をゆずって下さい', '#f3e3bf', '#1c1412'], ['温泉 熱燗', '遭難前にお立寄り', '#5b3ea6', '#ffe14d'],
+];
+const NEON = [['居酒屋', '#e2323f', '#fff3d6'], ['焼鳥', '#ffc21a', '#1c1412'], ['拉麺', '#ff6a1f', '#fff6df'], ['炉端焼', '#17110f', '#ffb340'], ['麻雀', '#12a99b', '#fff6df'], ['酒場', '#8a2be2', '#fff0a8'], ['銭湯', '#1f7fd8', '#ffffff'], ['蟹', '#f3e3bf', '#e2323f']];
+function texNeon() {
+  const P = new Pen(1024, 83, false), g = P.g, r = P.r; NEON.forEach(([t, bg, fg], i) => { const x = i * 128; g.fillStyle = bg; g.fillRect(x, 0, 128, 512); g.strokeStyle = fg; g.lineWidth = 7; g.strokeRect(x + 13, 13, 102, 486); g.strokeStyle = '#17110f'; g.lineWidth = 12; g.strokeRect(x + 4, 4, 120, 504); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const n = t.length, z = n === 1 ? 104 : n === 2 ? 98 : 92; g.font = `400 ${z}px ${FONT}`; [...t].forEach((c, j) => { const y = 256 + (j - (n - 1) / 2) * (n > 2 ? 138 : 170); g.lineWidth = 14; g.strokeStyle = '#17110f'; g.strokeText(c, x + 67, y + 4); g.fillStyle = fg; g.fillText(c, x + 64, y); }); for (let q = 0; q < 3; q++) P.hatch(x + 20 + r() * 88, r() * 512, 5, 22, 0.8, 6, 2); }); return P.tex(false);
+}
 function texGround() {
   const P = new Pen(512, 23), r = P.r, S = 512; P.fill(grey(222));
   for (let i = 0; i < 40; i++) P.blob(r() * S, r() * S, 20 + r() * 60, `rgba(${r() < 0.5 ? '255,255,255' : '150,130,130'},${0.10 + r() * 0.14})`);
@@ -78,13 +94,13 @@ const SIGNS = [
   ['二手轮胎', '只炸过一次', '#ffc21a', '#1c1412'], ['胖姐机油', '喝了上头·请勿饮用', '#e2323f', '#fff3d6'], ['前方急弯', '遗嘱请提前备好', '#12a99b', '#fff3d6'], ['诚聘拆车工', '先从你这台拆起', '#f3e3bf', '#1c1412'],
   ['无事故 0 天', '刚擦掉重写的', '#ff6a1f', '#1c1412'], ['老板跑路价', '氮气买一罐炸一罐', '#5b3ea6', '#ffe14d'], ['加油站', '没有油 有枪', '#2b2f38', '#19e0c8'], ['终点快到了', '骗你的 还有两圈', '#d9f04a', '#1c1412'],
 ];
-function texSigns() {
+function texSigns(list = SIGNS) {
   const P = new Pen(1024, 67, false), g = P.g, r = P.r;
-  SIGNS.forEach(([a, b, bg, fg], i) => {
+  list.forEach(([a, b, bg, fg], i) => {
     const x = (i % 2) * 512, y = (i >> 1) * 256; g.save(); g.beginPath(); g.rect(x, y, 512, 256); g.clip(); g.fillStyle = bg; g.fillRect(x, y, 512, 256);
     for (let q = 0; q < 14; q++) P.blob(x + r() * 512, y + r() * 256, 20 + r() * 50, `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},.07)`);
     g.fillStyle = fg; g.globalAlpha = 0.14; for (let u = 0; u < 512; u += 16) for (let v = 0; v < 256; v += 16) { const R = 7 * (u / 512); g.beginPath(); g.arc(x + u, y + v + (u / 16 % 2) * 8, R, 0, TAU); g.fill(); } g.globalAlpha = 1;
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.translate(x + 256, y + 104); g.rotate((r() - 0.5) * 0.06); g.font = `400 ${a.length > 4 ? 92 : 112}px ${FONT}`; g.lineJoin = 'round';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.translate(x + 256, y + 104); g.rotate((r() - 0.5) * 0.06); g.font = `400 ${a.length > 5 ? 78 : a.length > 4 ? 92 : 112}px ${FONT}`; g.lineJoin = 'round';
     g.lineWidth = 16; g.strokeStyle = fg === '#1c1412' ? '#fff6df' : '#17110f'; g.strokeText(a, 5, 6); g.fillStyle = fg; g.fillText(a, 0, 0);
     g.font = `400 40px ${FONT}`; g.lineWidth = 8; g.strokeText(b, 0, 92); g.fillText(b, 0, 92); g.restore();
     g.save(); g.beginPath(); g.rect(x, y, 512, 256); g.clip(); for (let q = 0; q < 6; q++) P.crack(x + r() * 512, y + r() * 256, 40 + r() * 90, 3.5, r() * TAU); for (let q = 0; q < 5; q++) P.hatch(x + r() * 512, y + (r() < 0.5 ? 20 : 236), 9, 34, 0.8, 7, 2.4);
@@ -115,6 +131,8 @@ function texCrate() {
 }
 
 let TX = null;
+let SX = null;
+export const snowTextures = () => SX || (SX = { road: texRoadSnow(), signs: texSigns(SIGNS_A), neon: texNeon() });
 export const textures = () => TX || (TX = { road: texRoad(), ground: texGround(), rock: texRock(), metal: texMetal(), sheet: texSheet(), signs: texSigns(), fx: texFx(), crate: texCrate() });
 
 // ————— 墨线材质 —————
@@ -187,12 +205,12 @@ export function overlay(fs, uniforms = {}, opt = {}) {
 }
 
 // ————— 天空 —————
-export function makeSky(pal, night) {
+export function makeSky(pal, night, plain) {
   const m = new T3.ShaderMaterial({
     side: T3.BackSide, depthWrite: false, depthTest: false,
-    uniforms: { ...U, a: { value: col(pal.skyTop) }, b: { value: col(pal.skyMid) }, c: { value: col(pal.skyLow) }, cl: { value: col(pal.cloud) }, cs: { value: col(pal.cloudShade) } },
+    uniforms: { ...U, a: { value: col(pal.skyTop) }, b: { value: col(pal.skyMid) }, c: { value: col(pal.skyLow) }, cl: { value: col(pal.cloud) }, cs: { value: col(pal.cloudShade) }, plain: { value: plain ? 1 : 0 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `uniform vec3 a,b,c,cl,cs,uSun; uniform float uT,uNight; varying vec3 d;
+    fragmentShader: `uniform vec3 a,b,c,cl,cs,uSun; uniform float uT,uNight,plain; varying vec3 d;
     float h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
     float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
     float fb(vec2 p){ return n(p)*0.5+n(p*2.1+3.1)*0.27+n(p*4.3+7.7)*0.15+n(p*8.9)*0.08; }
@@ -201,11 +219,11 @@ export function makeSky(pal, night) {
       vec3 k = g<0.34 ? mix(c,b,g/0.34) : mix(b,a,(g-0.34)/0.66);
       // 大月亮：带环的残破行星
       vec3 md = normalize(vec3(-0.55,0.30,0.78)); vec3 mx = normalize(cross(md,vec3(0,1,0))), my = cross(mx,md); vec2 mp = vec2(dot(v,mx),dot(v,my))/max(0.05,dot(v,md))/0.21;
-      if(dot(v,md)>0.0){ float r=length(mp); vec2 rp = vec2(mp.x*0.94+mp.y*0.34, (mp.y*0.94-mp.x*0.34)*3.6); float rr=length(rp);
+      if(plain<0.5 && dot(v,md)>0.0){ float r=length(mp); vec2 rp = vec2(mp.x*0.94+mp.y*0.34, (mp.y*0.94-mp.x*0.34)*3.6); float rr=length(rp);
         bool ringF = rr>1.42 && rr<2.02; bool front = (mp.y*0.94-mp.x*0.34)<0.0;
         if(r<1.0){ float sh = step(0.12, dot(vec3(mp,sqrt(max(0.0,1.0-r*r))), normalize(vec3(0.5,0.45,0.5))) + (n(mp*7.0)-0.5)*0.25); vec3 mc = mix(mix(a,b,0.45), mix(b,vec3(1.0),0.45), sh); float cr = n(mp*4.6+2.0); mc *= cr>0.68?0.84:1.0; mc = mix(mc, vec3(0.09,0.07,0.08), smoothstep(0.013,0.004,abs(cr-0.68))*0.8); mc = mix(mc, vec3(0.09,0.07,0.08), smoothstep(0.965,0.985,r)); k = mc; }
         if(ringF && (front || r>1.0)){ float e = min(abs(rr-1.42),min(abs(rr-2.02),abs(rr-1.72))); k = mix(mix(b,vec3(1.0),0.3), vec3(0.09,0.07,0.08), smoothstep(0.05,0.03,e)); } }
-      if(uNight>0.5){ vec2 sp = v.xz/(abs(y)+0.35)*26.0; float s=h(floor(sp)); vec2 f=fract(sp)-0.5; if(s>0.93 && y>0.05) k=mix(k,vec3(1.0,0.95,0.85),step(length(f),0.07+0.12*fract(s*77.0))); }
+      if(plain<0.5 && uNight>0.5){ vec2 sp = v.xz/(abs(y)+0.35)*26.0; float s=h(floor(sp)); vec2 f=fract(sp)-0.5; if(s>0.93 && y>0.05) k=mix(k,vec3(1.0,0.95,0.85),step(length(f),0.07+0.12*fract(s*77.0))); }
       vec2 p = v.xz/(max(y,0.0)+0.22)*1.15 + vec2(uT*0.006,0.0); float f = fb(p*vec2(1.0,1.6)); float m = smoothstep(0.02,0.16,y)*(1.0-smoothstep(0.75,0.95,y));
       float t = mix(0.75,0.52,m); if(f>t){ float s2 = fb(p*vec2(1.0,1.6)+vec2(0.10,0.13)); vec3 cc = s2>t+0.02 ? cs : cl; float hl = step(0.5,fract((p.x+p.y*0.6)*24.0)); cc = s2>t+0.02 ? mix(cc, cc*0.82, hl*0.7) : cc; k = mix(cc, vec3(0.10,0.07,0.08), smoothstep(0.014,0.007,f-t)*0.9); k = mix(k, c, (1.0-m)*0.5); }
       gl_FragColor=vec4(k,0.5); }`,

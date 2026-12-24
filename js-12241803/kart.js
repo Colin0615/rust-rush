@@ -98,7 +98,7 @@ export function stepKart(k, inp, T, dt, out) {
   } else {
     const f = clamp(v / 11, 0, 1) * lerp(1, 0.68, clamp(v / 60, 0, 1));
     k.h -= k.st * 1.62 * C.turn * f * dirSign * dt;
-    const grip = k.ice ? 2.6 : k.relT > 0 ? 5 : 10, df = wrapA(k.h - k.m);
+    const grip = k.ice ? 2.6 : k.relT > 0 ? 5 : 10 * (T.def.grip || 1), df = wrapA(k.h - k.m);
     k.m += df * (1 - Math.exp(-grip * dt));
     if (k.relT > 0) k.h -= df * (1 - Math.exp(-4 * dt));
     k.sp -= Math.abs(k.st) * v * 0.028 * dt * 2;

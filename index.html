@@ -67,10 +67,9 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 #room h3{font:400 21px/1 var(--f);margin:0 0 8px}
 #plist{display:grid;gap:7px}.pl{display:flex;align-items:center;gap:9px;border:3px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;padding:6px 10px;font-weight:600;min-height:44px}.pl .dot{width:24px;height:24px;border:3px solid var(--ink);border-radius:50%;flex:none}.pl .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl .nm{flex:1 0 3em}.pl em{font-style:normal;font-size:13px;opacity:.75;white-space:nowrap;flex:none}.pl .ok{background:var(--teal);color:#fff;border:2px solid var(--ink);border-radius:5px;padding:1px 7px;font-size:13px;opacity:1}
 #tip{font-size:14px;margin:9px 0 0}
-.opts{display:grid;gap:8px}.opts.tr{grid-template-columns:repeat(3,minmax(0,1fr))}.opt{border:4px solid var(--ink);border-radius:9px 5px 10px 5px;background:#fff;padding:7px 9px;text-align:left;min-height:50px;font-size:13px;line-height:1.3}.opt b{font:400 20px/1.1 var(--f);display:block}.opt canvas{display:block;width:100%;height:62px;margin-bottom:4px;border:3px solid var(--ink);border-radius:5px}.opt[aria-pressed=true]{background:var(--must);box-shadow:3px 4px 0 var(--ink)}.opt:disabled{opacity:1;cursor:default}
+.opts{display:grid;gap:8px}.opts.tr{grid-template-columns:repeat(2,minmax(0,1fr))}.opt{border:4px solid var(--ink);border-radius:9px 5px 10px 5px;background:#fff;padding:7px 9px;text-align:left;min-height:50px;font-size:13px;line-height:1.3}.opt b{font:400 20px/1.1 var(--f);display:block}.opt canvas{display:block;width:100%;height:62px;margin-bottom:4px;border:3px solid var(--ink);border-radius:5px}.opt[aria-pressed=true]{background:var(--must);box-shadow:3px 4px 0 var(--ink)}.opt:disabled{opacity:1;cursor:default}
 .step{display:flex;align-items:center;gap:10px;font-weight:600}.step span{flex:1}.step output{font:400 26px/1 var(--f);min-width:32px;text-align:center}.step .sq{width:46px;height:44px;font:400 28px/1 var(--f)}
-@media (max-width:480px){.opts.tr .opt{padding:6px;font-size:12px}.opts.tr .opt b{font-size:16px}}
-@media (min-aspect-ratio:1/1){#bGo{min-height:48px;padding:8px}#body{grid-template-columns:minmax(0,5fr) minmax(0,8fr);align-items:start}#room h2{font-size:28px}.opts.md{grid-template-columns:repeat(3,minmax(0,1fr))}.opt canvas{height:50px}}
+@media (min-aspect-ratio:1/1){#bGo{min-height:48px;padding:8px}#body{grid-template-columns:minmax(0,5fr) minmax(0,8fr);align-items:start}#room h2{font-size:28px}.opts.md{grid-template-columns:repeat(3,minmax(0,1fr))}.opts.tr{grid-template-columns:repeat(4,minmax(0,1fr))}.opts.tr .opt{padding:5px;font-size:12px}.opts.tr .opt b{font-size:17px}.opt canvas{height:50px}}
 </style>
 <section class="scr" id="room" hidden>
   <div class="top"><h2 id="rTitle">单人赛</h2><div class="row"><button class="btn alt sm" id="bBack">返回</button></div></div>
@@ -148,13 +147,13 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <div class="mod" id="mGone" hidden style="z-index:7;background:rgba(23,17,15,.86)"><div class="card" style="text-align:center"><h2>等家长回来</h2><p style="margin:0;font-weight:600">家长离开了，比赛先冻结。<br><span id="gT">60</span> 秒后自动退出</p></div></div>
 <div id="toast" role="status" hidden></div><div id="wipe"></div>
 </div>
-<script>window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
+<script>window.RUST_V="js-12241803";window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js"><\/script>')</script>
 <script type="module">
-if (window.THREE) import('./js-12241058/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
+if (window.THREE) import('./js-12241803/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
 else document.getElementById('cDesc').textContent = '3D 引擎没加载出来，检查网络后刷新页面';
 </script>
 </body>
