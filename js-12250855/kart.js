@@ -20,7 +20,7 @@ export function newKart(car) {
     car, x: 0, y: 0, z: 0, vy: 0, h: 0, m: 0, sp: 0, st: 0, s: 0, d: 0, prog: 0, gy: 0,
     air: false, airT: 0, drift: 0, driftT: 0, slip: 0, lvl: 0, relT: 0, win: 0, winL: 0,
     gauge: 0, cans: 0, bT: 0, bP: 0, bolts: 0, items: [], roll: 0,
-    stun: 0, stunK: '', goo: 0, emp: 0, dust: 0, shield: 0, rocket: 0, mag: 0, magTo: -1, pull: 0, inv: 0,
+    stun: 0, stunK: '', goo: 0, emp: 0, dust: 0, shield: 0, rocket: 0, mag: 0, magTo: -1, pull: 0, inv: 0, big: 0, tire: 0, tw: 0,
     draft: 0, trick: 0, tricked: false, fall: 0, wallT: 0, wrong: 0, topMul: 1, pitch: 0, roll3: 0, braking: false, off: false, ice: false, jumpY: 0, combo: 0, comboT: 0, prevDrift: false,
   };
 }
@@ -41,18 +41,18 @@ export function addGauge(k, v) {
 // out(type, data) 收集表现事件
 export function stepKart(k, inp, T, dt, out) {
   const C = CARS[k.car];
-  for (const t of ['stun', 'goo', 'emp', 'dust', 'shield', 'rocket', 'mag', 'pull', 'inv', 'win', 'wallT', 'relT', 'comboT']) if (k[t] > 0) k[t] = Math.max(0, k[t] - dt);
+  for (const t of ['stun', 'goo', 'emp', 'dust', 'shield', 'rocket', 'mag', 'pull', 'inv', 'win', 'wallT', 'relT', 'comboT', 'big', 'tire', 'tw']) if (k[t] > 0) k[t] = Math.max(0, k[t] - dt);
   if (k.bT > 0) { k.bT -= dt; if (k.bT <= 0) { k.bT = 0; k.bP = 0; } }
 
   if (k.fall > 0) { // 掉崖：短暂下落后放回赛道
     k.fall -= dt; k.vy -= GRAV * dt; k.y += k.vy * dt; k.x += Math.sin(k.m) * k.sp * 0.4 * dt; k.z += Math.cos(k.m) * k.sp * 0.4 * dt;
-    if (k.fall <= 0) { let s = Math.round(k.s); const back = T.gapC >= 0 ? mod(T.gapC + T.gapH + 4, T.N) : s; const p0 = k.s; s = back; k.prog += ((s - p0 + T.N * 1.5) % T.N) - T.N / 2; placeKart(k, T, s, 0); k.y += 3; k.sp = 14; k.inv = 2; k.fall = 0; k.bT = 0; out('respawn'); }
+    if (k.fall <= 0) { let s = Math.round(k.s); const G = T.gapNear(k.s), back = G ? mod(G.c + G.h + 4, T.N) : s; const p0 = k.s; s = back; k.prog += ((s - p0 + T.N * 1.5) % T.N) - T.N / 2; placeKart(k, T, s, 0); k.y += 3; k.sp = 16; k.inv = 2; k.fall = 0; k.bT = 0; out('respawn'); }
     return;
   }
 
   const ctrl = k.stun <= 0 && k.goo <= 0;
   const steer = ctrl ? clamp(inp.steer, -1, 1) : 0;
-  k.st = damp(k.st, steer, 13, dt);
+  k.st = damp(k.st, k.tire > 0 ? clamp(steer + Math.sin(k.tire * 9) * 0.4, -1, 1) : steer, 13, dt);
 
   // —— 漂移状态机 ——
   if (ctrl && inp.drift && !k.prevDrift && k.air && k.airT > 0.05 && !k.tricked && k.jumpY > 0.5) { k.tricked = true; k.trick = 1; out('trick'); }
@@ -68,9 +68,11 @@ export function stepKart(k, inp, T, dt, out) {
 
   // —— 目标极速 ——
   let max = TOP * C.top * k.topMul * (1 + Math.min(10, k.bolts) * 0.006);
-  if (k.off && k.bT <= 0 && !k.rocket) max *= 0.6;
+  if (k.off && k.bT <= 0 && !k.rocket && k.big <= 0) max *= 0.6;
   if (k.drift) max *= 0.965;
   if (k.emp > 0) max *= 0.62;
+  if (k.tire > 0) max *= 0.7;
+  if (k.big > 0) max *= 1.09;
   if (k.pull > 0) max *= 0.84;
   if (k.mag > 0) max *= 1.3;
   if (k.bT > 0 && k.emp <= 0) max *= 1 + k.bP;
@@ -109,20 +111,21 @@ export function stepKart(k, inp, T, dt, out) {
   const ps = k.s; T.locate(k.x, k.z, k.s, _l);
   let ds = _l.s - ps; if (ds > T.N / 2) ds -= T.N; else if (ds < -T.N / 2) ds += T.N;
   k.s = _l.s; k.d = _l.d; k.prog += ds; k.ice = !!_l.ice && !k.air;
-  k.off = !k.air && Math.abs(k.d) > _l.hw + 0.4;
+  k.off = !k.air && (k.d > 0 ? k.d > _l.pr + 0.4 : -k.d > _l.pl + 0.4);
 
   // —— 护栏 ——
   const lim = k.d > 0 ? _l.wr - 1.15 : _l.wl - 1.15, over = Math.abs(k.d) - lim;
   if (over > 0) {
     const sd = Math.sign(k.d); // 右正；右向量 = (-cos, sin)
     k.x += Math.cos(_l.a) * over * sd; k.z -= Math.sin(_l.a) * over * sd; k.d = sd * lim;
-    const rel = wrapA(k.m - _l.a), into = -Math.sin(rel) * sd * Math.sign(k.sp || 1); // 朝墙的分量
+    const wa = _l.ws === sd ? _l.a - sd * Math.atan2(_l.wt, Math.max(0.12, 1 + _l.k * k.d)) : _l.a; // 近道外沿是斜的，按墙面方向滑
+    const rel = wrapA(k.m - wa), into = -Math.sin(rel) * sd * Math.sign(k.sp || 1); // 朝墙的分量
     if (into > 0) {
       const hit = into * v;
       if (hit > 5 && k.wallT <= 0) { out('wall', hit); k.wallT = 0.25; }
       if (k.drift && into > 0.42) endDrift(k, false, out);
       k.sp *= 1 - clamp(into * into * 1.1 + 0.25 * dt, 0, 0.8);
-      const fwd = Math.cos(rel) >= 0 ? _l.a : _l.a + Math.PI, away = fwd + sd * 0.05 * (Math.cos(rel) >= 0 ? 1 : -1);
+      const fwd = Math.cos(rel) >= 0 ? wa : wa + Math.PI, away = fwd + sd * 0.05 * (Math.cos(rel) >= 0 ? 1 : -1);
       const turn = wrapA(away - k.m); k.m += turn; k.h += wrapA(away - k.h) * (k.drift ? 0.12 : 0.35);
     }
   }
@@ -131,7 +134,7 @@ export function stepKart(k, inp, T, dt, out) {
   const g = _l.y, prevG = k.gy; k.gy = g;
   if (k.air) {
     k.vy -= GRAV * dt; k.y += k.vy * dt; k.airT += dt; k.jumpY = Math.max(k.jumpY, k.y - Math.max(g, k.y - 9));
-    if (g < -500 ? k.y < T.y[_l.i] - 5 : k.y < g - 6) { k.fall = 0.9; out('fall'); endDrift(k, false, out); return; }
+    const G = g < -500 ? T.gapNear(k.s) : null, dp = G && G.deep || 5; if (g < -500 ? k.y < T.y[_l.i] - dp : k.y < g - 6) { k.fall = 0.9; out('fall', G && G.deep ? 1 : 0); endDrift(k, false, out); return; }
     if (k.y <= g) {
       if (g - k.y > 2.4 && k.airT > 0.2) { k.fall = 0.5; out('fall'); return; } // 撞崖壁
       k.y = g; const hard = -k.vy; k.air = false; k.vy = 0;

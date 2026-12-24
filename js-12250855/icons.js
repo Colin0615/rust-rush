@@ -11,6 +11,12 @@ export const ICON = {
   shield: w('<path d="M32 6l23 8v17c0 15-11 23-23 27C20 54 9 46 9 31V14z" fill="#25d0bd"/><path d="M32 6v52M9 30h46" stroke-width="3"/><circle cx="20" cy="20" r="2" fill="#17110f"/><circle cx="44" cy="20" r="2" fill="#17110f"/>'),
   dust: w('<path d="M18 22h28l4 36H14z" fill="#d9a05a"/><path d="M22 10h20v12H22z" fill="#fff3d6"/><path d="M8 34c8-6 12 6 20 0s12 6 20 0 8 2 8 2M10 47c8-6 12 6 20 0s12 6 20 0" />'),
   rocket: w('<path d="M8 22h30c12 0 20 7 20 11s-8 11-20 11H8z" fill="#ff5a1f"/><path d="M42 23l6-14 5 15M42 43l6 13 5-14" fill="#fff3d6"/><circle cx="43" cy="31" r="4" fill="#fff3d6"/><path d="M8 24l-5 5 5 4-5 5 5 5" fill="#ffc21a"/>'),
+  giant: w('<path d="M8 48V34l8-3 7-13h20l8 13 6 3v14z" fill="#e2323f"/><circle cx="19" cy="49" r="8" fill="#17110f"/><circle cx="46" cy="49" r="8" fill="#17110f"/><path d="M32 14V3M32 3l-6 6M32 3l6 6M24 30h17" stroke-width="5"/>'),
+  swap: w('<path d="M12 24h30v-9l14 14-14 14v-9H12z" transform="translate(0 -9)" fill="#b05cff"/><path d="M52 40H22v-9L8 45l14 14v-9h30z" transform="translate(0 1)" fill="#ffc21a"/>'),
+  fake: w('<path d="M10 14h44v42H10z" fill="#ff6a3a"/><path d="M17 21h30v28H17z" fill="#fff3d6" stroke-width="3"/><path d="M25 30c0-9 14-9 14 0 0 5-7 5-7 10M32 46v.5" stroke="#e2323f" stroke-width="6"/>'),
+  strip: w('<path d="M5 44h54v9H5z" fill="#ffc21a"/><path d="M9 44l5-20 5 20M23 44l5-20 5 20M37 44l5-20 5 20" fill="#dfe5e6"/><path d="M32 4v12M32 16l-5-5M32 16l5-5" stroke-width="4"/>'),
+  block: w('<path d="M5 20h54v18H5z" fill="#fff3d6"/><path d="M11 20h12L13 38H5v-8zM31 20h12L33 38H21zM51 20h8v6l-6 12H41z" fill="#e2323f" stroke-width="3"/><path d="M14 38v18M50 38v18M8 56h12M44 56h12"/><circle cx="14" cy="14" r="5" fill="#ff3b30"/><circle cx="50" cy="14" r="5" fill="#2f7bff"/>'),
+  bomb: w('<circle cx="29" cy="38" r="20" fill="#3a3234"/><path d="M41 22l7-8M48 14c4-5 9-2 9 2" stroke-width="5"/><circle cx="56" cy="17" r="4" fill="#ffc21a"/><path d="M18 34c2-6 6-9 11-9" stroke="#fff"/>'),
   gear: w(`<path d="${teeth}" fill="#fff3d6"/><circle cx="32" cy="32" r="9" fill="#17110f"/>`),
   pause: w('<path d="M20 14v36M44 14v36" stroke-width="11"/>'), left: w('<path d="M42 10L16 32l26 22z" fill="#ffc21a"/>'), right: w('<path d="M22 10l26 22-26 22z" fill="#ffc21a"/>'),
 };

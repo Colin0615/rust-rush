@@ -4,6 +4,8 @@ import { Geo, ink, overlay, textures, snowTextures, U, col, makeSky, mat, FONT }
 import { sawGeo, bombGeo, oilGeo, spikeGeo, boltGeo, trafficGeo, plowGeo } from './models.js';
 import { carMat } from './cars.js';
 import { buildCity, snowbanks, Snowfall } from './asahikawa.js';
+import { buildIsland } from './volcano.js';
+import { MorphView, spectators, Mood } from './morph.js';
 import { COLORS } from './kart.js';
 const T3 = window.THREE;
 const INK = 0x241b1c, STEEL = 0x8d8a92, BONE = 0xf1e4c8;
@@ -24,17 +26,17 @@ export class World {
     };
     this.samp = []; for (let i = 0; i < T.N; i += 3) if (!T.bridge[i]) this.samp.push(i);
     this.sky = makeSky(pal, def.night, def.plainSky); this.root.add(this.sky);
-    this.road(); this.barriers(); this.terrain(); this.gantry(); this.corners(); this.scenery(); this.flush(); this.dynamics();
+    this.road(); this.barriers(); this.terrain(); this.gantry(); this.corners(); this.scenery(); if (!this.T.def.snow) spectators(this); this.mv = new MorphView(this); this.flush(); this.dynamics(); this.mv.ready(); this.mood = new Mood(this);
   }
-  bag(m, x, z) { const k = `${m}|${Math.floor(x / 190)}|${Math.floor(z / 190)}`; return this.bags[k] || (this.bags[k] = new Geo()); }
-  flush() { this.meshes = []; for (const k in this.bags) { if (this.bags[k].empty) continue; const m = new T3.Mesh(this.bags[k].build(), this.mats[k.split('|')[0]]); m.matrixAutoUpdate = false; this.root.add(m); } this.bags = null; }
+  bag(m, x, z) { const k = `${m}|${Math.floor(x / 190)}|${Math.floor(z / 190)}|${this.zn || ''}`; return this.bags[k] || (this.bags[k] = new Geo()); }
+  flush() { this.zones = {}; for (const k in this.bags) { if (this.bags[k].empty) continue; const [mk, , , zn] = k.split('|'), m = new T3.Mesh(this.bags[k].build(), this.mats[mk]); m.matrixAutoUpdate = false; if (zn) { const g = this.zones[zn] || (this.zones[zn] = new T3.Group()); if (!g.parent) this.root.add(g); g.add(m); } else this.root.add(m); } this.bags = null; }
   pt(i, d, dy = 0, ramp = false) { const T = this.T; i = Math.floor(mod(i, T.N)); const a = T.a[i]; return [T.x[i] - Math.cos(a) * d, T.y[i] + d * T.bank[i] + dy + (ramp ? T.ramp[i] : 0), T.z[i] + Math.sin(a) * d]; }
 
   // ——— 路面 / 路肩 / 路缘 ———
   road() {
     const T = this.T, N = T.N, pal = this.pal, V = Math.max(1, Math.round(T.len / 20)) / N, cols = [-1, -0.5, 0, 0.5, 1], white = col(0xffffff), ice = col(0xbfe6ff), sand = col(0xffffff), c = new T3.Color();
     for (let i = 0; i < N; i++) {
-      if (T.gap[i] || T.gap[(i + 1) % N]) continue; const j = i + 1, up = T.ramp[i] > 0 || T.ramp[mod(j, N)] > 0, h0 = T.hw[i], h1 = T.hw[j % N];
+      this.zn = T.mz[i] ? 'g' + (T.mz[i] - 1) : ''; if (T.gap[i] || T.gap[(i + 1) % N]) continue; const j = i + 1, up = T.ramp[i] > 0 || T.ramp[mod(j, N)] > 0, h0 = T.hw[i], h1 = T.hw[j % N];
       const rampEnd = T.ramp[i] > 0.3 && T.ramp[j % N] < T.ramp[i] - 0.5;
       const g = this.bag('road', T.x[i], T.z[i]), rc = T.ice[i] ? ice : white, tn = T.tunnel[i] ? 0.72 : 1; c.copy(rc).multiplyScalar(tn);
       if (up) { // 跳台：黄黑警示
@@ -59,16 +61,18 @@ export class World {
       // 路缘石
       if (Math.abs(T.k[i]) > 0.0125 && i % 2 === 0 && !T.ramp[i]) { const kb = this.bag('kerb', T.x[i], T.z[i]), cc = (i >> 2) % 2 ? pal.accent : BONE; for (const s of [-1, 1]) { const a = this.pt(i, s * (h0 - 0.35), 0.03), b = this.pt(i, s * (h0 + 0.75), 0.13), d = this.pt(i + 2, s * (h1 - 0.35), 0.03), e = this.pt(i + 2, s * (h1 + 0.75), 0.13); s > 0 ? kb.quad(a, b, e, d, cc) : kb.quad(b, a, d, e, cc); } }
     }
+    this.zn = '';
     // 断崖端面
     if (T.gapC >= 0) for (const s of [-1, 1]) { const i = mod(T.gapC + s * (T.gapH + 1), N), a = T.a[i], f = [Math.sin(a) * s, Math.cos(a) * s]; const g = this.bag('rock', T.x[i], T.z[i]); g.box(T.wl[i] + T.wr[i] + 5, 34, 11, T.x[i] + f[0] * 5.3, T.y[i] - 17.4, T.z[i] + f[1] * 5.3, pal.rock, { ry: a, tx: 1, tz: 1 }); }
   }
   barriers() {
     if (this.T.def.snow) return snowbanks(this);
-    const T = this.T, N = T.N, R = this.R, pal = this.pal, pc = [pal.wall, pal.wall, 0xb0573a, 0x5c8f8a, 0xd9b26a, 0x8a7f86, pal.accent];
+    const T = this.T, N = T.N, R = this.R, pal = this.pal, isl = T.def.props === 'volcano', pc = isl ? [pal.wall, 0xd8a868, 0x9a6a3c, 0xe8c88a, pal.wall, 0x3fa8a0, pal.accent] : [pal.wall, pal.wall, 0xb0573a, 0x5c8f8a, 0xd9b26a, 0x8a7f86, pal.accent];
     for (let i = 0; i < N; i += 3) {
       if (T.gap[i] || T.gap[(i + 3) % N] || T.gap[mod(i - 1, N)] || T.tunnel[i]) continue;
-      for (const s of [-1, 1]) {
-        const w0 = (s > 0 ? T.wr : T.wl)[i], w1 = (s > 0 ? T.wr : T.wl)[(i + 3) % N], g = this.bag('sheet', T.x[i], T.z[i]), h = 0.95 + R() * 0.75, c = col(pc[Math.floor(R() * pc.length)]).multiplyScalar(0.92 + R() * 0.16), n = T.def.id === 'frost' && R() < 0.35;
+      for (const [s, gate] of T.cutOf[i] || T.cutOf[(i + 3) % N] ? [[-1, 0], [1, 0], [T.cs[i] || T.cs[(i + 3) % N], 1]] : [[-1, 0], [1, 0]]) {
+        this.zn = gate ? 'c' + ((T.cutOf[i] || T.cutOf[(i + 3) % N]) - 1) : T.mz[i] || T.mz[(i + 3) % N] ? 'g' + ((T.mz[i] || T.mz[(i + 3) % N]) - 1) : '';
+        const WW = gate ? (s > 0 ? T.br : T.bl) : (s > 0 ? T.wr : T.wl), w0 = WW[i], w1 = WW[(i + 3) % N], g = this.bag('sheet', T.x[i], T.z[i]), h = 0.95 + R() * 0.75, c = col(pc[Math.floor(R() * pc.length)]).multiplyScalar(0.92 + R() * 0.16), n = T.def.id === 'frost' && R() < 0.35;
         const a = this.pt(i, s * w0, -0.2), b = this.pt(i + 3.0, s * w1, -0.2), A = [a[0], a[1] + h + 0.2, a[2]], B = [b[0], b[1] + h + 0.2 + (R() - 0.5) * 0.2, b[2]], uo = R(), uv = [uo, 0.02, uo + 0.42, 0.02, uo + 0.42, 0.97, uo, 0.97]; s < 0 ? g.quad(a, b, B, A, c, uv) : g.quad(b, a, A, B, c, uv);
         if (T.def.night && (i / 3 | 0) % 4 === (s > 0 ? 0 : 2)) { const q0 = [a[0], A[1] + 0.05, a[2]], q1 = [b[0], B[1] + 0.05, b[2]]; this.bag('glow', T.x[i], T.z[i]).rod(q0, q1, 0.085, [0x19e0c8, 0xff3d8b][s > 0 ? 0 : 1], 5); }
         const m = this.bag('metal', T.x[i], T.z[i]), p = this.pt(i, s * (w0 + 0.18), -0.4); m.box(0.24, 1.9 + R() * 0.7, 0.24, p[0], p[1] + 0.95, p[2], R() < 0.5 ? 0x6a5a5c : 0x8c5a3a, { ry: T.a[i], rz: (R() - 0.5) * 0.12 });
@@ -76,18 +80,21 @@ export class World {
         if (Math.abs(T.k[i]) > 0.02 && (s > 0) === (T.k[i] > 0) && R() < 0.6) for (let q = 0; q < 2; q++) { const u = this.pt(i + q * 1.2, s * (w0 - 0.55)); for (let y = 0; y < 2; y++) m.tor(0.42, 0.2, u[0], u[1] + 0.18 + y * 0.36, u[2], y ? 0xe9dcc4 : 0x3b3338, { rx: Math.PI / 2, seg: 9 }); }
       }
     }
+    this.zn = '';
   }
   // ——— 地形 ———
   hills(x, z) {
     const id = this.T.def.props;
     if (id === 'asahikawa') return fbm(x / 70, z / 70, 2) * 1.2 - 0.4;
+    if (id === 'volcano') { const c = this.T.def.crater, r = Math.hypot(x - c[0], z - c[1]) * (1 + (noise2(Math.atan2(x - c[0], z - c[1]) * 2.4 + 9, 1.3) - 0.5) * 0.25), cone = 118 * Math.pow(Math.max(0, 1 - r / 112), 1.5) - 26 * smooth(15, 5, r); return Math.max(-21 + fbm(x / 60, z / 60, 3) * 11, cone > 0.5 ? cone + noise2(x / 9, z / 9) * 2.5 - 5 : -40); }
     if (id === 'canyon') { const n = fbm(x / 105 + 3.3, z / 105 + 8.1, 4), m = smooth(0.36, 0.66, n) * 58, s = 11, q = m / s, f = q - Math.floor(q); return (Math.floor(q) + smooth(0.55, 0.95, f)) * s + noise2(x / 14, z / 14) * 2; }
     if (id === 'frost') { const n = fbm(x / 130 + 1.7, z / 130 + 4.4, 4), r = 1 - Math.abs(2 * n - 1) * 1.7; return Math.pow(Math.max(0, r), 2.2) * 62 + noise2(x / 18, z / 18) * 3; }
     return fbm(x / 60, z / 60, 3) * 12 - 4;
   }
   height(x, z) {
     const T = this.T; let m = 1e9, bi = 0, sw = 0, sy = 0; for (const i of this.samp) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < m) { m = d; bi = i; } const w = 1 / (d * d + 400); sw += w; sy += w * T.y[i]; }
-    const d = Math.sqrt(m), lat = d - Math.max(T.wl[bi], T.wr[bi]), y = lerp(T.y[bi], sy / sw, smooth(0, 26, lat)); let h = lerp(y - (T.def.flat ? 0.9 : 2.2), y * 0.6 + this.hills(x, z), smooth(7, 62, lat));
+    const d = Math.sqrt(m), lat = d - Math.max(T.wl[bi], T.wr[bi]), y = lerp(T.y[bi], sy / sw, smooth(0, 26, lat)); let h = lerp(y - (T.def.flat ? 0.9 : 2.2), y * 0.6 + this.hills(x, z), smooth(7, T.def.props === 'volcano' ? 40 : 62, lat));
+    if (T.def.lava) h -= 4.5 * smooth(13, 6, polyDist(T.def.lava, x, z));
     if (T.def.rivers) for (const R of T.def.rivers) h -= 8.5 * smooth(R.w + 9, R.w - 3, polyDist(R.p, x, z));
     if (T.gapC >= 0) { const c = T.gapC, a = T.a[c], dx = x - T.x[c], dz = z - T.z[c], al = dx * Math.sin(a) + dz * Math.cos(a) + Math.sin((dx * Math.cos(a) - dz * Math.sin(a)) * 0.045) * 9 * smooth(16, 60, Math.abs(dx * Math.cos(a) - dz * Math.sin(a))), ac = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)), hw = T.gapH * T.step; h -= 36 * smooth(hw + 11, hw - 1, Math.abs(al)) * smooth(175, 110, ac); }
     return h;
@@ -97,11 +104,11 @@ export class World {
     const T = this.T, b = T.box, M = 230, S = 7.5, nx = Math.ceil((b.x1 - b.x0 + 2 * M) / S), nz = Math.ceil((b.z1 - b.z0 + 2 * M) / S), H = new Float32Array((nx + 1) * (nz + 1)), P = [], C = [], uvs = [], pal = this.pal;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = b.x0 - M + i * S, z = b.z0 - M + j * S; const h = H[j * (nx + 1) + i] = this.height(x, z); P.push(x, h, z); uvs.push(0, 0); }
     const at = (i, j) => H[clamp(j, 0, nz) * (nx + 1) + clamp(i, 0, nx)], sand = col(pal.sand), r1 = col(pal.rock), r2 = col(pal.rock2), c = new T3.Color(), N = [];
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * S), dz = (at(i, j + 1) - at(i, j - 1)) / (2 * S), l = Math.hypot(dx, 1, dz); N.push(-dx / l, 1 / l, -dz / l); const st = smooth(0.35, 0.8, Math.hypot(dx, dz)), h = at(i, j); c.copy(r1).lerp(r2, smooth(0.35, 0.65, noise2(h / 7, 3.3))); c.lerpColors(sand, c, st); C.push(c.r, c.g, c.b); }
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * S), dz = (at(i, j + 1) - at(i, j - 1)) / (2 * S), l = Math.hypot(dx, 1, dz); N.push(-dx / l, 1 / l, -dz / l); const st = smooth(0.35, 0.8, Math.hypot(dx, dz)), h = at(i, j); c.copy(r1).lerp(r2, smooth(0.35, 0.65, noise2(h / 7, 3.3))); c.lerpColors(sand, c, st); if (T.def.props === 'volcano') { const gx = P[(j * (nx + 1) + i) * 3], gz = P[(j * (nx + 1) + i) * 3 + 2], v = smooth(-0.6, 1.4, h) * smooth(34, 16, h) * smooth(0.34, 0.5, fbm(gx / 38 + 5, gz / 38, 2)) * (1 - st); c.lerp(this.gc || (this.gc = col(0x86b552)), v * 0.95); } C.push(c.r, c.g, c.b); }
     // 分块，便于视锥剔除
     const B = 24; for (let bj = 0; bj < nz; bj += B) for (let bi = 0; bi < nx; bi += B) { const g = new T3.BufferGeometry(), p = [], n = [], cc = [], uu = [], ix = [], w = Math.min(B, nx - bi), h = Math.min(B, nz - bj); for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) { const k = ((bj + j) * (nx + 1) + bi + i) * 3; p.push(P[k], P[k + 1], P[k + 2]); n.push(N[k], N[k + 1], N[k + 2]); cc.push(C[k], C[k + 1], C[k + 2]); uu.push(0, 0); } for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * (w + 1) + i, b2 = a + 1, d = a + w + 1, e = d + 1; ix.push(a, d, b2, b2, d, e); } g.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T3.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(cc, 3)); g.setAttribute('uv', new T3.Float32BufferAttribute(uu, 2)); g.setIndex(ix); g.computeBoundingSphere(); const m = new T3.Mesh(g, this.terrMat || (this.terrMat = ink({ map: textures().rock, map2: textures().ground, tri: true, scale: 0.05, crease: 0.12, id: 0.44 }))); m.matrixAutoUpdate = false; this.root.add(m); }
     // 远山剪影
-    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, rad = Math.max(b.x1 - b.x0, b.z1 - b.z0) * 0.5 + 330, R = this.R; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + R() * 0.1, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad, w = 60 + R() * 90, h = 50 + R() * 95; const g = this.bag('rock', x, z); if (T.def.props === 'asahikawa') { const e = Math.cos(a) < 0.2 ? 1 : 0.4; g.cyl(w * 0.1, w * 1.1, h * 1.1 * e, x, h * 0.3 * e, z, 0xc4cee6, { seg: 7, ry: R() * 3 }); } else if (T.def.props === 'city') { for (let q = 0; q < 3; q++) g.box(w * 0.34, h * (0.6 + R() * 0.9), w * 0.34, x + (R() - 0.5) * w, h * 0.35, z + (R() - 0.5) * w, pal.rock2, { ry: R() }); } else g.cyl(w * (T.def.props === 'frost' ? 0.06 : 0.55), w * 0.8, h, x, h * 0.35, z, i % 2 ? pal.rock : pal.rock2, { seg: 7, ry: R() * 3 }); }
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, rad = Math.max(b.x1 - b.x0, b.z1 - b.z0) * 0.5 + 330, R = this.R; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + R() * 0.1, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad, w = 60 + R() * 90, h = 50 + R() * 95; const g = this.bag('rock', x, z); if (T.def.props === 'asahikawa') { const e = Math.cos(a) < 0.2 ? 1 : 0.4; g.cyl(w * 0.1, w * 1.1, h * 1.1 * e, x, h * 0.3 * e, z, 0xc4cee6, { seg: 7, ry: R() * 3 }); } else if (T.def.props === 'city') { for (let q = 0; q < 3; q++) g.box(w * 0.34, h * (0.6 + R() * 0.9), w * 0.34, x + (R() - 0.5) * w, h * 0.35, z + (R() - 0.5) * w, pal.rock2, { ry: R() }); } else if (T.def.props === 'volcano') { if (i % 3 === 0) g.cyl(w * 0.2, w * 0.9, h * 0.5, x * 1.25, 0, z * 1.25, pal.rock, { seg: 7, ry: R() * 3 }); } else g.cyl(w * (T.def.props === 'frost' ? 0.06 : 0.55), w * 0.8, h, x, h * 0.35, z, i % 2 ? pal.rock : pal.rock2, { seg: 7, ry: R() * 3 }); }
   }
   // ——— 起点门 ———
   gantry() {
@@ -137,6 +144,7 @@ export class World {
     const shack = p => { const m = this.bag('metal', p.x, p.z), s = this.bag('sheet', p.x, p.z); m.at(mat(p.x, p.y, p.z, 0, p.a + (R() - 0.5), 0)); const c = [0xa8683f, 0x5c8f8a, 0xc99a4e, 0x8a7f86][Math.floor(R() * 4)]; m.box(6, 4, 5, 0, 1.6, 0, c, { rz: 0.04 }); m.box(7, 0.35, 6, 0, 3.9, 0.2, 0x7a4e38, { rz: 0.1, rx: 0.06 }); m.box(1.4, 2.4, 0.2, -1.2, 1.2, 2.55, INK); m.box(1.6, 1.1, 0.2, 1.4, 2.1, 2.55, 0xffd86b); m.cyl(0.3, 0.3, 2.4, 2, 5, -1, STEEL); m.cyl(1.1, 1.1, 2.2, -4.4, 1.6, 0.4, 0x4f8f7a); m.box(3, 0.2, 2, 4.2, 2.9, 1.2, 0xc99a4e, { rz: -0.14 }); m.rod([5.4, 0, 2], [5.4, 2.8, 2], 0.1, 0x7a4e38); m.at(null); };
 
     if (id === 'asahikawa') { buildCity(this, { spot, board }); return; }
+    if (id === 'volcano') { buildIsland(this, { spot, rock, barrel, shack }); return; }
     if (id === 'canyon') {
       const cactus = p => { const m = this.bag('leaf', p.x, p.z), h = 3 + R() * 3.5, C = R() < 0.5 ? 0x5fa35a : 0x7fae4e, r = 0.42 + R() * 0.15; m.cyl(r * 0.9, r, h, p.x, p.y + h / 2 - 0.4, p.z, C, { seg: 8 }); m.ball(r * 0.92, p.x, p.y + h - 0.4, p.z, C); const a = R() * 3; for (const s of [-1, 1]) { if (R() < 0.25) continue; const y = p.y + h * (0.35 + R() * 0.25), dx = Math.cos(a) * s, dz = Math.sin(a) * s, l = 1 + R() * 1.5; m.rod([p.x, y, p.z], [p.x + dx * 1.1, y + 0.1, p.z + dz * 1.1], r * 0.62, C, 7); m.rod([p.x + dx * 1.1, y - 0.1, p.z + dz * 1.1], [p.x + dx * 1.15, y + l, p.z + dz * 1.15], r * 0.62, C, 7, r * 0.5); } };
       const pump = p => { const m = this.bag('metal', p.x, p.z); m.at(mat(p.x, p.y, p.z, 0, p.a + 1, 0, 1.5)); m.box(5, 0.5, 2, 0, 0, 0, 0x6a5a5c); for (const s of [-1, 1]) m.rod([s * 1.2, 0, s * 0.6], [0, 4.6, 0], 0.18, 0xe2a52f); m.box(7, 0.55, 0.5, 0, 4.8, 0, 0xe2a52f, { rz: 0.22 }); m.box(1.1, 1.9, 0.8, 3.5, 5.3, 0, 0xc9462c, { rz: 0.22, tz: 0.6 }); m.rod([3.9, 0, 0], [3.9, 4.4, 0], 0.07, INK); m.cyl(1.1, 1.1, 0.5, -2.8, 1.6, 0, 0xc9462c, { rx: 1.57 }); m.rod([-2.8, 1.6, 0.3], [-3.3, 4.2, 0], 0.12, INK); m.at(null); };
@@ -189,13 +197,13 @@ export class World {
     this.slicks = this.oils.map(() => { const m = new T3.Mesh(new T3.PlaneGeometry(5, 5).rotateX(-Math.PI / 2), slick); m.visible = false; m.renderOrder = 1; r.add(m); return m; });
     this.blast = overlay(`uniform float k; void main(){ float r = length(vUv-0.5)*2.0, a = atan(vUv.y-0.5,vUv.x-0.5); float e = k*(0.9+0.08*sin(a*9.0)); if(r>e||r<e*0.72*k) discard; gl_FragColor = vec4(r>e*0.94?vec3(0.09,0.07,0.07):vec3(0.78,0.88,0.23), 0.9); }`, { k: { value: 0 } });
     this.rings = this.bombs.map(() => { const m = new T3.Mesh(new T3.PlaneGeometry(17, 17).rotateX(-Math.PI / 2), this.blast.clone()); m.material.uniforms.uT = U.uT; m.visible = false; r.add(m); return m; });
-    if (T.def.snow) { this.snow = new Snowfall(); r.add(this.snow.mesh); }
+    if (T.def.snow) { this.snow = new Snowfall(5600); r.add(this.snow.mesh); }
     this.traf = []; this.magLine = new T3.Mesh(new T3.CylinderGeometry(0.13, 0.13, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5), ink({ glow: 1, colors: false, tint: 0xff3d5a, hatch: 0 })); this.magLine.visible = false; r.add(this.magLine);
   }
   addTraffic(list) { const m = carMat({ gloss: 0.9, id: 0.4 }), cache = {}; for (const o of list) { const k = o.kind + '_' + o.col, g = cache[k] || (cache[k] = this.T.def.snow && o.kind === 0 ? plowGeo() : trafficGeo(o.kind, COLORS[o.col].a)), q = new T3.Mesh(g, m); this.root.add(q); this.traf.push(q); } }
   update(race, t, dt, cam) {
-    U.uT.value = t % 1000; this.sky.position.copy(cam.position); if (this.snow) this.snow.update(cam, dt, t); if (this.tick) this.tick(t); const T = this.T, d = this.d, item = race.mode === 'item';
-    for (let i = 0; i < T.boxes.length; i++) { const b = T.boxes[i], on = item && race.boxT[i] <= 0; d.position.set(b.x, b.y + 1.5 + Math.sin(t * 2.4 + i) * 0.16, b.z); d.rotation.set(0.35, t * 1.5 + i, 0.2); d.scale.setScalar(on ? 1 : item && race.boxT[i] < 0.3 ? 1 - race.boxT[i] / 0.3 : 0.0001); d.updateMatrix(); this.boxM.setMatrixAt(i, d.matrix); } this.boxM.instanceMatrix.needsUpdate = true;
+    U.uT.value = t % 1000; this.sky.position.copy(cam.position); if (this.snow) this.snow.update(cam, dt, t); if (this.tick) this.tick(t); if (this.fans) this.fans(t); this.mood.update(race, dt); this.mv.update(race, t, dt, cam); const T = this.T, d = this.d, item = race.mode === 'item';
+    for (let i = 0; i < T.boxes.length; i++) { const b = T.boxes[i], on = (item || race.du) && race.boxT[i] <= 0; d.position.set(b.x, b.y + 1.5 + Math.sin(t * 2.4 + i) * 0.16, b.z); d.rotation.set(0.35, t * 1.5 + i, 0.2); d.scale.setScalar(on ? 1 : (item || race.du) && race.boxT[i] < 0.3 ? 1 - race.boxT[i] / 0.3 : 0.0001); d.updateMatrix(); this.boxM.setMatrixAt(i, d.matrix); } this.boxM.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < T.bolts.length; i++) { const b = T.bolts[i]; d.position.set(b.x, b.y + 0.95, b.z); d.rotation.set(0, t * 3 + i * 0.4, 0); d.scale.setScalar(race.boltT[i] <= 0 ? 0.95 : 0.0001); d.updateMatrix(); this.boltM.setMatrixAt(i, d.matrix); } this.boltM.instanceMatrix.needsUpdate = true;
     let oi = 0, si = 0; for (const o of race.traps.values()) { if (o.type === 'oil' && oi < this.oils.length) { const q = this.oils[oi], s = this.slicks[oi++]; q.visible = s.visible = true; const g = Math.min(1, o.age * 3); q.position.set(o.x, o.y + (1 - g) * 1.5, o.z); q.rotation.y = o.d * 3; s.position.set(o.x, o.y + 0.07, o.z); s.rotation.y = o.d * 2; s.scale.setScalar(g); } else if (o.type === 'spike' && si < this.spikes.length) { const q = this.spikes[si++]; q.visible = true; q.position.set(o.x, o.y, o.z); q.rotation.y = T.a[Math.floor(o.s) % T.N]; } }
     for (; oi < this.oils.length; oi++) this.oils[oi].visible = this.slicks[oi].visible = false; for (; si < this.spikes.length; si++) this.spikes[si].visible = false;

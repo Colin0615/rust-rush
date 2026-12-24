@@ -121,6 +121,9 @@ function texFx() {
   { const [x, y] = cell(7); for (const [w, c] of [[34, '#17110f'], [18, '#fff']]) { g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(x + 30, y - 100); g.lineTo(x - 26, y - 8); g.lineTo(x + 22, y - 8); g.lineTo(x - 30, y + 100); g.stroke(); } }
   { const [x, y] = cell(8); g.strokeStyle = '#17110f'; g.lineWidth = 34; g.beginPath(); g.arc(x, y, 88, 0, TAU); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 18; g.stroke(); }
   { const [x, y] = cell(9); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 60, 0, TAU); g.fill(); }
+  { const [x, y] = cell(10); g.fillStyle = '#17110f'; g.fillRect(x - 70, y - 42, 140, 84); g.fillStyle = '#fff'; g.fillRect(x - 60, y - 32, 120, 64); } // 彩纸
+  { const [x, y] = cell(11); for (const [m, c] of [[1.18, '#17110f'], [1, '#fff']]) { g.fillStyle = c; g.beginPath(); g.moveTo(x - 20 * m, y - 92 * m); g.lineTo(x + 58 * m, y + 20 * m); g.lineTo(x + 6 * m, y + 88 * m); g.lineTo(x - 58 * m, y + 34 * m); g.closePath(); g.fill(); } } // 冰碴
+  { const [x, y] = cell(12); g.fillStyle = '#17110f'; g.fillRect(x - 96, y - 54, 192, 108); g.fillStyle = '#fff'; g.fillRect(x - 86, y - 44, 172, 88); g.strokeStyle = '#17110f'; g.lineWidth = 9; g.strokeRect(x - 70, y - 30, 140, 60); g.beginPath(); g.arc(x, y, 20, 0, TAU); g.stroke(); } // 钞票
   return P.tex(false);
 }
 function texCrate() {
@@ -128,6 +131,14 @@ function texCrate() {
   g.strokeStyle = '#17110f'; g.lineWidth = 12; g.strokeRect(6, 6, 244, 244); g.lineWidth = 7; g.strokeRect(28, 28, 200, 200);
   g.font = `400 190px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 22; g.lineJoin = 'round'; g.strokeText('？', 128, 138); g.fillStyle = '#ffc21a'; g.fillText('？', 128, 138);
   for (const [x, y] of [[17, 17], [239, 17], [17, 239], [239, 239]]) P.blob(x, y, 6, '#17110f', 0.05); P.hatch(200, 200, 7, 40, 0.8, 8, 3); P.hatch(56, 60, 5, 26, 0.8, 8, 3); return P.tex(false);
+}
+
+// 漫画拟声字：4×2 图集
+export const WORDS = ['轰！', '砰！', '哐！', '嗖！', '咔嚓！', '啪叽！', '换！', '炸！'];
+export function texWords() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'), r = rng(311), S = [['#ff5a1f', '#ffe14d'], ['#e2323f', '#fff3d6'], ['#ffc21a', '#ffffff'], ['#1fb5ff', '#ffffff'], ['#dff4ff', '#1f7fd8'], ['#c6e03a', '#ffffff'], ['#b05cff', '#ffffff'], ['#e2323f', '#ffc21a']]; g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  WORDS.forEach((t, i) => { const x = 128 + (i % 4) * 256, y = 128 + (i >> 2) * 256, n = 13, p = []; for (let k = 0; k < n * 2; k++) { const a = k / (n * 2) * TAU, d = (k % 2 ? 78 : 112 + r() * 14); p.push([Math.cos(a) * d, Math.sin(a) * d * 0.86]); } g.save(); g.translate(x, y); g.rotate(-0.1); const path = m => { g.beginPath(); p.forEach((q, k) => g[k ? 'lineTo' : 'moveTo'](q[0] * m, q[1] * m)); g.closePath(); }; g.fillStyle = '#17110f'; path(1); g.fill(); g.fillStyle = S[i][0]; path(0.9); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; path(0.66); g.fill(); g.font = `400 ${t.length > 2 ? 74 : 96}px ${FONT}`; g.lineWidth = 22; g.strokeStyle = '#17110f'; g.strokeText(t, 4, 6); g.fillStyle = S[i][1]; g.fillText(t, 0, 0); g.restore(); });
+  const t = new T3.CanvasTexture(c); t.colorSpace = T3.NoColorSpace; t.anisotropy = 4; return t;
 }
 
 let TX = null;
@@ -208,9 +219,9 @@ export function overlay(fs, uniforms = {}, opt = {}) {
 export function makeSky(pal, night, plain) {
   const m = new T3.ShaderMaterial({
     side: T3.BackSide, depthWrite: false, depthTest: false,
-    uniforms: { ...U, a: { value: col(pal.skyTop) }, b: { value: col(pal.skyMid) }, c: { value: col(pal.skyLow) }, cl: { value: col(pal.cloud) }, cs: { value: col(pal.cloudShade) }, plain: { value: plain ? 1 : 0 } },
+    uniforms: { ...U, a: { value: col(pal.skyTop) }, b: { value: col(pal.skyMid) }, c: { value: col(pal.skyLow) }, cl: { value: col(pal.cloud) }, cs: { value: col(pal.cloudShade) }, plain: { value: plain ? 1 : 0 }, aur: { value: 0 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `uniform vec3 a,b,c,cl,cs,uSun; uniform float uT,uNight,plain; varying vec3 d;
+    fragmentShader: `uniform vec3 a,b,c,cl,cs,uSun; uniform float uT,uNight,plain,aur; varying vec3 d;
     float h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
     float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
     float fb(vec2 p){ return n(p)*0.5+n(p*2.1+3.1)*0.27+n(p*4.3+7.7)*0.15+n(p*8.9)*0.08; }
@@ -225,7 +236,8 @@ export function makeSky(pal, night, plain) {
         if(ringF && (front || r>1.0)){ float e = min(abs(rr-1.42),min(abs(rr-2.02),abs(rr-1.72))); k = mix(mix(b,vec3(1.0),0.3), vec3(0.09,0.07,0.08), smoothstep(0.05,0.03,e)); } }
       if(plain<0.5 && uNight>0.5){ vec2 sp = v.xz/(abs(y)+0.35)*26.0; float s=h(floor(sp)); vec2 f=fract(sp)-0.5; if(s>0.93 && y>0.05) k=mix(k,vec3(1.0,0.95,0.85),step(length(f),0.07+0.12*fract(s*77.0))); }
       vec2 p = v.xz/(max(y,0.0)+0.22)*1.15 + vec2(uT*0.006,0.0); float f = fb(p*vec2(1.0,1.6)); float m = smoothstep(0.02,0.16,y)*(1.0-smoothstep(0.75,0.95,y));
-      float t = mix(0.75,0.52,m); if(f>t){ float s2 = fb(p*vec2(1.0,1.6)+vec2(0.10,0.13)); vec3 cc = s2>t+0.02 ? cs : cl; float hl = step(0.5,fract((p.x+p.y*0.6)*24.0)); cc = s2>t+0.02 ? mix(cc, cc*0.82, hl*0.7) : cc; k = mix(cc, vec3(0.10,0.07,0.08), smoothstep(0.014,0.007,f-t)*0.9); k = mix(k, c, (1.0-m)*0.5); }
+      float t = mix(0.75,0.52,m); if(f>t && y>0.004){ float s2 = fb(p*vec2(1.0,1.6)+vec2(0.10,0.13)); vec3 cc = s2>t+0.02 ? cs : cl; float hl = step(0.5,fract((p.x+p.y*0.6)*24.0)); cc = s2>t+0.02 ? mix(cc, cc*0.82, hl*0.7) : cc; k = mix(cc, vec3(0.10,0.07,0.08), smoothstep(0.014,0.007,f-t)*0.9); k = mix(k, c, (1.0-m)*0.5); }
+      if(aur>0.01 && y>0.03){ vec2 q=v.xz/(y+0.30); float w=q.x*0.9+sin(q.y*1.3+uT*0.16)*0.8+fb(q*0.7+uT*0.03)*2.2; float band=abs(fract(w*0.45)-0.5)*2.0; float a2=smoothstep(0.52,0.98,band)*smoothstep(0.03,0.2,y)*smoothstep(1.0,0.55,y); a2=floor(a2*4.0+0.6)/4.0; float ray=0.72+0.28*step(0.5,fract(w*9.0+q.y*2.0)); k=mix(k, mix(vec3(0.20,1.0,0.66),vec3(0.72,0.35,1.0),smoothstep(0.2,0.6,y))*ray, a2*0.78*aur); }
       gl_FragColor=vec4(k,0.5); }`,
   });
   const s = new T3.Mesh(new T3.IcosahedronGeometry(10, 3), m); s.frustumCulled = false; s.renderOrder = -10; return s;
@@ -235,10 +247,10 @@ export function makeSky(pal, night, plain) {
 export class Post {
   constructor(renderer) {
     this.r = renderer; this.w = this.h = 0;
-    this.u = { tC: { value: null }, tD: { value: null }, res: { value: new T3.Vector2() }, nf: { value: new T3.Vector2(0.3, 1500) }, spd: { value: 0 }, t: { value: 0 }, fog: U.uFog, hurt: { value: 0 }, dust: { value: 0 }, emp: { value: 0 }, dark: { value: 0 }, ctr: { value: new T3.Vector2(0.5, 0.52) }, wipe: { value: 0 } };
+    this.u = { tC: { value: null }, tD: { value: null }, res: { value: new T3.Vector2() }, nf: { value: new T3.Vector2(0.3, 1500) }, spd: { value: 0 }, t: { value: 0 }, fog: U.uFog, hurt: { value: 0 }, dust: { value: 0 }, emp: { value: 0 }, dark: { value: 0 }, ctr: { value: new T3.Vector2(0.5, 0.52) }, wipe: { value: 0 }, imp: { value: 0 }, flash: { value: new T3.Vector4(1, 0.8, 0.5, 0) } };
     this.mat = new T3.ShaderMaterial({
       depthTest: false, depthWrite: false, uniforms: this.u, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D tC, tD; uniform vec2 res, nf, ctr; uniform float spd, t, hurt, dust, emp, dark, wipe; uniform vec3 fog; varying vec2 v;
+      fragmentShader: `uniform sampler2D tC, tD; uniform vec2 res, nf, ctr; uniform float spd, t, hurt, dust, emp, dark, wipe, imp; uniform vec4 flash; uniform vec3 fog; varying vec2 v;
       float iz(vec2 u){ return (1.0 - texture2D(tD,u).x * (nf.y - nf.x) / nf.y) / nf.x; }
       float h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
       float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
@@ -256,6 +268,7 @@ export class Post {
         float ed = max(smoothstep(0.05,0.13,e), smoothstep(0.09,0.17,ie)*far);
         // 轻量抗锯齿
         vec3 c = m.rgb*0.5 + (texture2D(tC,u+px*vec2(0.6,0.25)).rgb+texture2D(tC,u-px*vec2(0.6,0.25)).rgb+texture2D(tC,u+px*vec2(-0.25,0.6)).rgb+texture2D(tC,u-px*vec2(-0.25,0.6)).rgb)*0.125;
+        if(spd>0.3){ vec2 cd = (v-ctr)*dot(v-ctr,v-ctr)*0.024*spd; c.r = mix(c.r, texture2D(tC,u-cd).r, 0.85); c.b = mix(c.b, texture2D(tC,u+cd).b, 0.85); }
         c = mix(c, vec3(0.085,0.06,0.06), ed*mix(0.35,0.97,far));
         // 饱和度与对比
         float g = dot(c,vec3(0.3,0.59,0.11)); c = mix(vec3(g),c,1.16); c = (c-0.5)*1.07+0.5;
@@ -265,6 +278,8 @@ export class Post {
         float vg = smoothstep(0.86,1.5,rad*(1.0+dark)) ; vec2 gp = mat2(0.707,-0.707,0.707,0.707)*(v*res)/(res.y/95.0); float dt = length(fract(gp)-0.5); c = mix(c, c*0.7, step(dt, vg*0.6));
         if(dust>0.0){ float f1 = n(v*vec2(5.0,3.0)+vec2(t*1.6,t*0.3))*0.6+n(v*vec2(13.0,8.0)+vec2(t*3.0,-t))*0.4; float dm = step(1.0-dust*0.78, f1+0.16*(1.0-rad)); float de = smoothstep(0.03,0.0,abs(f1+0.16*(1.0-rad)-(1.0-dust*0.78))); c = mix(c, vec3(0.86,0.62,0.36)*(0.8+0.3*f1), dm*0.94); c = mix(c, vec3(0.1,0.07,0.06), de*0.8); }
         c = mix(c, vec3(0.9,0.16,0.12), hurt*smoothstep(0.35,1.1,rad)*0.75);
+        c = mix(c, flash.rgb, flash.a*(0.35+0.65*smoothstep(1.1,0.2,rad)));
+        if(imp>0.0){ float lu = dot(c,vec3(0.3,0.59,0.11)); float an2 = atan(d.y,d.x)*21.0, s3 = h(vec2(floor(an2),floor(t*30.0))); float bk = step(0.40+0.12*sin(rad*9.0), lu); bk = mix(bk, 0.0, step(0.34+s3*0.4,rad)*step(abs(fract(an2)-0.5),0.34)*step(0.35,s3)); c = mix(c, mix(vec3(0.09,0.06,0.07), vec3(1.0,0.93,0.74), bk), imp); }
         c += (h(v*res*0.5+t)-0.5)*0.035;
         gl_FragColor = vec4(c,1.0); }`,
     });

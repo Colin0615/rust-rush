@@ -26,10 +26,11 @@ export class Net {
   offset(id) { if (id === this.me) return 0; const c = this.clk.get(id); return c ? c.off : 0; }
   rtt(id) { const c = this.clk.get(id); return c && c.s.length ? Math.round(c.rtt) : null; }
   alive(id) { if (id === this.me) return true; const q = this.list.find(x => x.id === id); return !!q && q.p.r === this.rid && Date.now() - q.t < 4000; }
-  begin(race, rid) { this.race = race; this.rid = rid; this.ev = []; this.evN = 0; this.seen.clear(); this.set({ r: rid, k: null, a: null, ev: null }); }
-  end() { this.race = null; this.rid = null; this.set({ r: null, k: null, a: null, ev: null, ld: null }); }
+  begin(race, rid) { this.race = race; this.rid = rid; this.ev = []; this.evN = 0; this.seen.clear(); this.set({ r: rid, k: null, a: null, ev: null, sx: null }); }
+  end() { this.race = null; this.rid = null; this.set({ r: null, k: null, a: null, ev: null, sx: null, ld: null }); }
   feed(id, p) {
     const R = this.race; if (Array.isArray(p.ev)) { let last = this.seen.get(id) || 0; for (const e of p.ev) if (Array.isArray(e) && e[0] > last) { last = e[0]; try { R.apply(e.slice(1), false); } catch {} } this.seen.set(id, last); }
+    if (Array.isArray(p.sx)) try { R.sticky(p.sx); } catch {}
     const own = R.actors.find(a => a.p === id); if (Array.isArray(p.k) && own && p.k[1] === own.i) R.receive(p.k.slice(1), p.k[0] / 1000);
     if (Array.isArray(p.a) && Array.isArray(p.a[1])) for (const a of p.a[1]) if (Array.isArray(a) && a[0] !== R.my.i && a[0] !== (own && own.i)) R.receive(a, p.a[0] / 1000);
   }
@@ -39,7 +40,7 @@ export class Net {
     if (R) { for (const e of R.out) this.ev.push([++this.evN, now, e]); R.out.length = 0; this.ev = this.ev.filter(e => now - e[1] < 2500).slice(-26); }
     if (now - this.lastSend < (R ? 50 : 200)) { if (p.pg) this.set(p); return; } this.lastSend = now;
     if (this.pong.size) p.pn = [...this.pong].slice(-4).map(([id, x]) => [id, x[0], x[1], x[2], now]);
-    if (R && R.my) { const t = Math.round(R.t * 1000); p.k = [t, ...R.encode(R.my)]; const ai = R.actors.filter(a => a !== R.my && R.isLocal(a)).map(a => R.encode(a)); p.a = ai.length ? [t, ai] : null; p.ev = this.ev.length ? this.ev.map(e => [e[0], ...e[2]]) : null; }
+    if (R && R.my) { const t = Math.round(R.t * 1000); p.k = [t, ...R.encode(R.my)]; const ai = R.actors.filter(a => a !== R.my && R.isLocal(a)).map(a => R.encode(a)); p.a = ai.length ? [t, ai] : null; p.ev = this.ev.length ? this.ev.map(e => [e[0], ...e[2]]) : null; if (R.stk.size) p.sx = [...R.stk]; }
     if (R || p.pg || p.pn) this.set(p);
   }
 }
