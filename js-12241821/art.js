@@ -137,7 +137,7 @@ export const textures = () => TX || (TX = { road: texRoad(), ground: texGround()
 
 // ————— 墨线材质 —————
 export const U = { // 全局共享 uniform
-  uSun: { value: new T3.Vector3(0.4, 0.7, 0.4).normalize() }, uLit: { value: col(0xffffff) }, uShade: { value: col(0x776688) }, uFog: { value: col(0xffcc99) }, uFogR: { value: new T3.Vector2(100, 600) }, uT: { value: 0 }, uNight: { value: 0 },
+  uSun: { value: new T3.Vector3(0.4, 0.7, 0.4).normalize() }, uLit: { value: col(0xffffff) }, uShade: { value: col(0x776688) }, uFog: { value: col(0xffcc99) }, uFogR: { value: new T3.Vector2(100, 600) }, uT: { value: 0 }, uNight: { value: 0 }, uSkyT: { value: col(0x88aacc) }, uSkyL: { value: col(0xffddaa) },
 };
 const VS = `
 varying vec3 vN, vW, vC; varying vec2 vUv;

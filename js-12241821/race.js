@@ -16,7 +16,7 @@ export const ITEMS = {
 export const AI_NAMES = ['铁锈牙', '油门婆', '半只耳', '老扳手', '喷漆罐', '缺钉子'];
 const FLAG = { L: 1, R: 2, boost: 4, shield: 8, goo: 16, stun: 32, emp: 64, rocket: 128, air: 256, brake: 512, hide: 1024, fall: 2048, trick: 4096, fin: 8192, flip: 16384 };
 
-const _o = {}, _p = {};
+const _o = {}, _p = {}, LEN = [-1.35, 0, 1.35];
 let uid = 1;
 
 export class Race {
@@ -230,9 +230,11 @@ export class Race {
   collide(a, dt) {
     const k = a.k; if (k.fall > 0) return;
     for (const b of this.actors) {
-      if (b === a || b.hide > 0 || b.wreck > 0 || a.wreck > 0) continue; const q = b.k, dx = k.x - q.x, dz = k.z - q.z, r2 = dx * dx + dz * dz;
-      if (r2 > 7.3 || Math.abs(k.y - q.y) > 2.2) continue;
-      const r = Math.sqrt(r2) || 0.01, ov = 2.7 - r, ma = CARS[a.car].mass * (k.bT > 0 ? 1.4 : 1), mb = CARS[b.car].mass, sh = mb / (ma + mb), both = this.isLocal(b);
+      if (b === a || b.hide > 0 || b.wreck > 0 || a.wreck > 0) continue; const q = b.k; let dx = k.x - q.x, dz = k.z - q.z, r2 = dx * dx + dz * dz;
+      if (r2 > 26 || Math.abs(k.y - q.y) > 2.2) continue;
+      { const as = Math.sin(k.h), ac = Math.cos(k.h), bs = Math.sin(q.h), bc = Math.cos(q.h), X = dx, Z = dz; r2 = 99; for (const i of LEN) for (const j of LEN) { const x = X + as * i - bs * j, z = Z + ac * i - bc * j, d = x * x + z * z; if (d < r2) { r2 = d; dx = x; dz = z; } } } // 车身当成长条：取两车上最近的一对圆
+      if (r2 > 4.9) continue;
+      const r = Math.sqrt(r2) || 0.01, ov = 2.21 - r, ma = CARS[a.car].mass * (k.bT > 0 ? 1.4 : 1), mb = CARS[b.car].mass, sh = mb / (ma + mb), both = this.isLocal(b);
       const rv = Math.hypot(Math.sin(k.m) * k.sp - Math.sin(q.m) * q.sp, Math.cos(k.m) * k.sp - Math.cos(q.m) * q.sp);
       if (a.kind === 'cop' || b.kind === 'cop') {
         const cop = a.kind === 'cop' ? a : b, vic = cop === a ? b : a;

@@ -2,13 +2,14 @@
 import { rng, clamp, lerp, smooth, mod, fbm, noise2, TAU } from './util.js';
 import { Geo, ink, overlay, textures, snowTextures, U, col, makeSky, mat, FONT } from './art.js';
 import { sawGeo, bombGeo, oilGeo, spikeGeo, boltGeo, trafficGeo, plowGeo } from './models.js';
+import { carMat } from './cars.js';
 import { buildCity, snowbanks, Snowfall } from './asahikawa.js';
 import { COLORS } from './kart.js';
 const T3 = window.THREE;
 const INK = 0x241b1c, STEEL = 0x8d8a92, BONE = 0xf1e4c8;
 
 export function applyPalette(pal, night) {
-  U.uSun.value.set(...pal.sun).normalize(); U.uLit.value.set(pal.lit); U.uShade.value.set(pal.shade); U.uFog.value.set(pal.fog); U.uFogR.value.set(...pal.fogR); U.uNight.value = night ? 1 : 0;
+  U.uSun.value.set(...pal.sun).normalize(); U.uLit.value.set(pal.lit); U.uShade.value.set(pal.shade); U.uFog.value.set(pal.fog); U.uFogR.value.set(...pal.fogR); U.uNight.value = night ? 1 : 0; U.uSkyT.value.set(pal.skyTop); U.uSkyL.value.set(pal.skyLow);
 }
 
 export function polyDist(p, x, z) { let m = 1e9; for (let i = 0; i < p.length - 1; i++) { const ax = p[i][0], az = p[i][1], bx = p[i + 1][0] - ax, bz = p[i + 1][1] - az, t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1); m = Math.min(m, Math.hypot(x - ax - bx * t, z - az - bz * t)); } return m; }
@@ -191,7 +192,7 @@ export class World {
     if (T.def.snow) { this.snow = new Snowfall(); r.add(this.snow.mesh); }
     this.traf = []; this.magLine = new T3.Mesh(new T3.CylinderGeometry(0.13, 0.13, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5), ink({ glow: 1, colors: false, tint: 0xff3d5a, hatch: 0 })); this.magLine.visible = false; r.add(this.magLine);
   }
-  addTraffic(list) { const m = ink({ map: textures().metal }), cache = {}; for (const o of list) { const k = o.kind + '_' + o.col, g = cache[k] || (cache[k] = this.T.def.snow && o.kind === 0 ? plowGeo() : trafficGeo(o.kind, COLORS[o.col].a)), q = new T3.Mesh(g, m); this.root.add(q); this.traf.push(q); } }
+  addTraffic(list) { const m = carMat({ gloss: 0.9, id: 0.4 }), cache = {}; for (const o of list) { const k = o.kind + '_' + o.col, g = cache[k] || (cache[k] = this.T.def.snow && o.kind === 0 ? plowGeo() : trafficGeo(o.kind, COLORS[o.col].a)), q = new T3.Mesh(g, m); this.root.add(q); this.traf.push(q); } }
   update(race, t, dt, cam) {
     U.uT.value = t % 1000; this.sky.position.copy(cam.position); if (this.snow) this.snow.update(cam, dt, t); if (this.tick) this.tick(t); const T = this.T, d = this.d, item = race.mode === 'item';
     for (let i = 0; i < T.boxes.length; i++) { const b = T.boxes[i], on = item && race.boxT[i] <= 0; d.position.set(b.x, b.y + 1.5 + Math.sin(t * 2.4 + i) * 0.16, b.z); d.rotation.set(0.35, t * 1.5 + i, 0.2); d.scale.setScalar(on ? 1 : item && race.boxT[i] < 0.3 ? 1 - race.boxT[i] / 0.3 : 0.0001); d.updateMatrix(); this.boxM.setMatrixAt(i, d.matrix); } this.boxM.instanceMatrix.needsUpdate = true;

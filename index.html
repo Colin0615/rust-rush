@@ -43,9 +43,9 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 #garage p{margin:0;font-size:15px}
 .bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bars div{font-size:13px;font-weight:600}.bars i{display:flex;gap:2px;margin-top:3px}.bars b{height:9px;flex:1;background:#0002;border:2px solid var(--ink)}.bars b.on{background:var(--rust)}
 .sw{display:flex;gap:7px}.sw button{width:44px;height:38px;border:4px solid var(--ink);border-radius:8px 5px 9px 4px;flex:1;max-width:58px}.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bone),0 0 0 6px var(--ink)}
-#pick{position:absolute;left:calc(var(--sl) + 12px);right:calc(var(--sr) + 12px);top:34%;display:flex;justify-content:space-between;pointer-events:none}#pick button{pointer-events:auto;width:56px;height:56px}
+#pick{position:absolute;left:calc(var(--sl) + 12px);right:calc(var(--sr) + 12px);top:47%;display:flex;justify-content:space-between;pointer-events:none}#pick button{pointer-events:auto;width:56px;height:56px}
 #nick{width:100%;height:46px;border:4px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;padding:0 12px;font-size:17px;font-weight:600;-webkit-user-select:text;user-select:text}
-@media (min-aspect-ratio:1/1){#home{flex-direction:row}#home>.top{flex-direction:column;justify-content:flex-start;gap:12px;flex:1}#garage{width:min(400px,50%);align-self:center;gap:9px;padding:12px}#pick{right:calc(var(--sr) + min(400px,50%) + 34px);top:46%}.logo{font-size:52px}#garage h2{font-size:28px}#garage .btn{min-height:50px;font-size:23px;padding:10px}}
+@media (min-aspect-ratio:1/1){#home{flex-direction:row}#home>.top{flex-direction:column;justify-content:flex-start;gap:12px;flex:1}#garage{width:min(400px,50%);align-self:center;gap:9px;padding:12px}#pick{right:calc(var(--sr) + min(400px,50%) + 34px);top:66%}.logo{font-size:52px}#garage h2{font-size:28px}#garage .btn{min-height:50px;font-size:23px;padding:10px}}
 </style>
 <section class="scr" id="home">
   <div class="top"><h1 class="logo">废铁狂飙</h1><button class="sq" id="bSet" aria-label="设置"></button></div>
@@ -147,13 +147,13 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <div class="mod" id="mGone" hidden style="z-index:7;background:rgba(23,17,15,.86)"><div class="card" style="text-align:center"><h2>等家长回来</h2><p style="margin:0;font-weight:600">家长离开了，比赛先冻结。<br><span id="gT">60</span> 秒后自动退出</p></div></div>
 <div id="toast" role="status" hidden></div><div id="wipe"></div>
 </div>
-<script>window.RUST_V="js-12241803";window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
+<script>window.RUST_V="js-12241821";window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js"><\/script>')</script>
 <script type="module">
-if (window.THREE) import('./js-12241803/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
+if (window.THREE) import('./js-12241821/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
 else document.getElementById('cDesc').textContent = '3D 引擎没加载出来，检查网络后刷新页面';
 </script>
 </body>

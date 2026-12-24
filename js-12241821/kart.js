@@ -2,14 +2,14 @@
 import { clamp, lerp, damp, wrapA, mod } from './util.js';
 
 export const CARS = [
-  { id: 'scorpion', name: '沙蝎', driver: '莫霍克·阿炮', desc: '均衡底盘，漂移角度最好控制', top: 1.0, acc: 1.0, turn: 1.04, charge: 1.0, mass: 1.0, bars: [3, 3, 4, 3] },
-  { id: 'rhino', name: '铁犀', driver: '电视头 K9', desc: '自带推土铲，撞谁谁飞', top: 1.025, acc: 0.86, turn: 0.95, charge: 0.92, mass: 1.7, bars: [4, 2, 2, 5] },
-  { id: 'hornet', name: '疯蜂', driver: '护目镜狗子', desc: '轻、灵、攒气快，怕被撞', top: 0.98, acc: 1.16, turn: 1.1, charge: 1.18, mass: 0.75, bars: [2, 5, 5, 1] },
-  { id: 'hammer', name: '锤头', driver: '仙人掌镖客', desc: '极速最高，直线王，弯里要会漂', top: 1.045, acc: 0.94, turn: 0.96, charge: 1.02, mass: 1.15, bars: [5, 3, 2, 4] },
+  { id: 'gt', name: '白夜 GT', driver: '前置后驱跑车', desc: '均衡好开，漂移角度最好控制', top: 1.0, acc: 1.0, turn: 1.04, charge: 1.0, mass: 1.0, bars: [3, 3, 4, 3] },
+  { id: 'suv', name: '雪原 4×4', driver: '硬派越野车', desc: '又重又稳，撞谁谁飞', top: 1.025, acc: 0.86, turn: 0.95, charge: 0.92, mass: 1.7, bars: [4, 2, 2, 5] },
+  { id: 'hatch', name: '疾风 RS', driver: '拉力小钢炮', desc: '轻、灵、攒气快，怕被撞', top: 0.98, acc: 1.16, turn: 1.1, charge: 1.18, mass: 0.75, bars: [2, 5, 5, 1] },
+  { id: 'super', name: '赤焰 V12', driver: '中置超级跑车', desc: '极速最高，直线王，弯里要会漂', top: 1.045, acc: 0.94, turn: 0.96, charge: 1.02, mass: 1.15, bars: [5, 3, 2, 4] },
 ];
 export const COLORS = [
-  { name: '熔橙', a: 0xff6a1f, b: 0x2b2f38 }, { name: '蓝绿', a: 0x12b5a5, b: 0xf3e3bf }, { name: '芥黄', a: 0xffc21a, b: 0x2b2522 },
-  { name: '猩红', a: 0xe2323f, b: 0xf0e2c4 }, { name: '骨白', a: 0xf1e4c8, b: 0xc9462c }, { name: '酸紫', a: 0x9a4fe0, b: 0xd9f04a },
+  { name: '竞速红', a: 0xc4121c, b: 0x1a1b20 }, { name: '珠光白', a: 0xe9ebe8, b: 0x2b2d34 }, { name: '深海蓝', a: 0x1546ab, b: 0xb9c0ca },
+  { name: '钛银', a: 0x8d959f, b: 0x1a1b20 }, { name: '曜石黑', a: 0x17181d, b: 0x8d959f }, { name: '日落橙', a: 0xe8650e, b: 0x1a1b20 },
 ];
 
 export const TOP = 44, GRAV = 26;

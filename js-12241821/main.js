@@ -58,7 +58,7 @@ class Game {
   }
   menuFrame(dt) {
     const T = this.world.T; for (const q of this.show) { q.k.st = Math.sin(this.t * 0.9) * 0.5; q.m.pose(q.k, T, dt, this.t, false); } this.pick = Math.max(0, (this.pick || 0) - dt * 2.4); if (this.show[0]) this.show[0].m.body.position.y += Math.sin(this.pick * Math.PI) * 0.7;
-    const k = this.show[0].k, n = this.show.length, tall = this.H > this.W, a = k.h + (n > 1 ? Math.sin(this.t * 0.3) * 0.35 : 0.62 + Math.sin(this.t * 0.25) * 0.75), d = (tall ? 11 : 7.4) + (n - 1) * (tall ? 3.4 : 1.7); let cx = 0, cy = 0, cz = 0; for (const q of this.show) { cx += q.k.x / n; cy += q.k.y / n; cz += q.k.z / n; }
+    const k = this.show[0].k, n = this.show.length, tall = this.H > this.W, a = k.h + (n > 1 ? Math.sin(this.t * 0.3) * 0.35 : 0.6 + Math.sin(this.t * 0.25) * 0.5), d = (tall ? 14.5 : 9.2) + (n - 1) * (tall ? 2.6 : 1.5); let cx = 0, cy = 0, cz = 0; for (const q of this.show) { cx += q.k.x / n; cy += q.k.y / n; cz += q.k.z / n; }
     const c = this.cam; c.fov = tall ? 50 : 42; c.position.set(cx + Math.sin(a) * d, cy + 2.7, cz + Math.cos(a) * d); c.lookAt(cx, cy + 1.05, cz); c.setViewOffset(this.W, this.H, tall ? 0 : this.W * 0.23, tall ? this.H * 0.13 : 0, this.W, this.H); c.updateProjectionMatrix();
     const u = this.post.u; u.spd.value = u.hurt.value = u.dust.value = u.emp.value = u.dark.value = 0; this.fakeRace = this.fakeRace || { mode: 'x', boxT: new Float32Array(99), boltT: new Float32Array(99), traps: new Map(), shots: new Map(), bombs: new Map(), traffic: [], actors: [], t: 0 }; this.world.update(this.fakeRace, this.t, dt, c);
   }
