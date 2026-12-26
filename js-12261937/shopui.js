@@ -74,7 +74,7 @@ export class Shop {
       h += `<div class="cells"><button class="cell" data-a="${k},-1" aria-pressed="${cur < 0 && pv == null}" style="--r:#fff"><span class="none">${sk ? '原厂漆' : '不装'}</span></button>${[...L.keys()].sort((a, b) => L[b].r - L[a].r).map(i => `<button class="cell${own.includes(i) ? '' : ' no'}" data-a="${k},${i}" aria-pressed="${pv != null ? pv === i : cur === i}" style="--r:${RAR[L[i].r].c}"><span class="spr" style="${sprite(sk ? i : 18 + i)}"></span><b>${L[i].n}</b><em>${RAR[L[i].r].n}</em></button>`).join('')}</div>`;
     } else { h += `<div class="odds">${RAR.map(r => `<span style="--r:${r.c}"><b>${r.n}</b>${r.p}%</span>`).join('')}</div>`; h += '<div class="boxes">'; for (const b of [0, 1]) {
       const c = P.cash, got = b ? P.sk.length + P.or.length : Object.keys(P.parts).length, all = b ? 27 : 25; h += `<div class="box b${b}"><div class="bh"><i>${b ? '<span class="spr" style="' + sprite(16) + '"></span>' : ICON.engine}</i><div><b>${b ? '皮肤箱' : '配件箱'}</b><em>已有 ${got}/${all}</em><p><u>${DRAW.rare - P.pity[b * 2]}</u> 抽内必出稀有以上</p><p><u>${DRAW.leg - P.pity[b * 2 + 1]}</u> 抽内必出传说</p></div></div><div class="row"><button class="btn alt sm" data-a="draw,${b},1"${c < DRAW.one ? ' disabled' : ''}>抽一次 ${yen(DRAW.one)}</button><button class="btn sm" data-a="draw,${b},10"${c < DRAW.ten ? ' disabled' : ''}>十连 ${yen(DRAW.ten)}</button></div></div>`;
-      if (b) h += `</div><p class="note">抽到重复的会升星，最多三星，每星效果多两成；满星再重复就退钱</p>`;
+      if (b) h += `</div><p class="note">重复的配件会升星，最多三星，每星效果多两成；满星的配件和重复的皮肤会退一点钱</p>`;
     } }
     B.innerHTML = h; B.scrollTop = y;
   }
