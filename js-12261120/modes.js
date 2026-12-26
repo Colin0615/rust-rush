@@ -1,10 +1,9 @@
-// 两个新玩法的规则：警匪对决、定时炸弹
+// 警匪对决的规则
 import { clamp, mod, noise2, wrapA } from './util.js';
 import { getTrack, wrapN } from './track.js';
 import { TOP, newKart, placeKart, boost } from './kart.js';
 import { liveInit } from './live.js';
 export const DU = { T: 75, HP: 5, SWAP: 3.4, NEXT: 8.4 };
-const _o = {}, FUSE = 16;
 
 // ————— 警匪对决 —————
 export function duelInit(R) {
@@ -56,19 +55,4 @@ export function duelRob(R, a, dt) {
 }
 export const duelBoard = R => R.du.ord.map((i, r) => ({ a: R.actors[i], r: R.du.res[r] })).sort((x, y) => (y.r ? y.r.loot : -1) - (x.r ? x.r.loot : -1));
 
-// ————— 定时炸弹 —————
-export function bombInit(R) { R.bm = { n: 0, who: -1, at: 5, held: 0 }; }
-const setBomb = (R, who, at, by = -1) => { const ev = ['bset', R.bm.n + 1, who, Math.round(at * 1000), by]; R.stk.set('bomb', ev); R.send(...ev); };
-export function bombStep(R, dt) {
-  const B = R.bm, t = R.t; if (R.ct < 0) return; B.held += dt; const live = R.order.filter(a => !a.fin);
-  if (B.who < 0) { if (t >= B.at && R.authority() === R.me && live.length > 1) { const l = live.slice(0, Math.max(1, Math.ceil(live.length / 2))); setBomb(R, l[Math.floor(Math.random() * l.length)].i, t + FUSE + Math.random() * 3); } return; }
-  const h = R.actors[B.who]; if (!R.isLocal(h)) { if (t > B.at + 3 && R.authority() === R.me) setBomb(R, -1, t + 2); return; }
-  if (h.fin) { setBomb(R, -1, t + 1.5); return; }
-  if (t >= B.at) { const k = h.k; R.send('blow', h.i); k.shield = 0; k.inv = 0; R.hurt(h, 'bomb', h.i); setBomb(R, -1, t + 3.5); }
-}
-export function bombTouch(R, a, b, r2) { const B = R.bm; if (B.who !== a.i || B.held < 0.7 || r2 > 7.8 || b.fin || b.kind === 'cop' || b.k.inv > 0 || b.k.fall > 0) return; setBomb(R, b.i, Math.max(B.at, R.t + 1.8), a.i); }
-export function bombLine(R, a, off, hw) { // 拿着的去撞人，没拿的躲
-  const B = R.bm; if (B.who < 0) return off; const T = R.T, k = a.k; if (B.who === a.i) { let m = 70, q = null; for (const b of R.actors) if (b !== a && !b.fin && b.hide <= 0) { const g = (b.k.prog - k.prog) * T.step; if (g > -8 && g < m) { m = g; q = b; } } return q ? q.k.d : off; }
-  const h = R.actors[B.who], g = (k.prog - h.k.prog) * T.step; return g > -4 && g < 24 ? clamp(k.d + (k.d >= h.k.d ? 3 : -3), -hw + 1.3, hw - 1.3) : off;
-}
 export { mod, wrapA };

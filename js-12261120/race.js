@@ -3,13 +3,12 @@ import { clamp, damp, lerp, mod, rng, wrapA, noise2 } from './util.js';
 import { getTrack, wrapN } from './track.js';
 import { CARS, TOP, newKart, placeKart, stepKart, boost, addGauge } from './kart.js';
 import { liveInit, stepLive, dodge, cutLine } from './live.js';
-import { duelInit, duelStep, duelEnd, duelHit, duelCop, duelRob, bombInit, bombStep, bombTouch, bombLine } from './modes.js';
+import { duelInit, duelStep, duelEnd, duelHit, duelCop, duelRob } from './modes.js';
 
 export const MODES = [
   { id: 'item', name: '道具乱斗', desc: '锯片、胶弹、强磁钩，越落后道具越狠' },
   { id: 'speed', name: '极速竞速', desc: '没有道具，只比漂移、氮气和路线' },
   { id: 'duel', name: '警匪对决', desc: '逃犯抢钱，警察撞停他，再互换' },
-  { id: 'bomb', name: '定时炸弹', desc: '碰谁甩给谁，响的时候谁上天' },
   { id: 'chase', name: '亡命追缉', desc: '车流 + 警长追车，开氮气撞翻他们' },
 ];
 export const ITEMS = {
@@ -21,7 +20,7 @@ export const ITEMS = {
 };
 export const AI_NAMES = ['铁锈牙', '油门婆', '半只耳', '老扳手', '喷漆罐', '缺钉子'];
 const FLAG = { L: 1, R: 2, boost: 4, shield: 8, goo: 16, stun: 32, emp: 64, rocket: 128, air: 256, brake: 512, hide: 1024, fall: 2048, trick: 4096, fin: 8192, flip: 16384, big: 32768, flat: 65536, tire: 131072 };
-const HURT = { saw: ['flip', 1.25, 0.12, 8], rocket: ['flip', 1.25, 0.12, 8], bomb: ['flip', 1.7, 0.06, 14], fake: ['flip', 1.25, 0.12, 9], lob: ['flip', 1.0, 0.25, 7], fire: ['spin', 0.8, 0.45, 0], rock: ['spin', 0.9, 0.3, 0], cop: ['spin', 0.55, 0.42, 0], flat: ['flat', 1.4, 0.2, 0] }, STOP = { steer: 0, drift: false, brake: false, nitro: false, item: false, gas: 0 };
+const HURT = { saw: ['flip', 1.25, 0.12, 8], rocket: ['flip', 1.25, 0.12, 8], fake: ['flip', 1.25, 0.12, 9], lob: ['flip', 1.0, 0.25, 7], fire: ['spin', 0.8, 0.45, 0], rock: ['spin', 0.9, 0.3, 0], cop: ['spin', 0.55, 0.42, 0], flat: ['flat', 1.4, 0.2, 0] }, STOP = { steer: 0, drift: false, brake: false, nitro: false, item: false, gas: 0 };
 
 const both0 = (R, b) => R.isLocal(b), A2 = (R, i) => R.actors[i] && R.actors[i].role;
 const _o = {}, _p = {}, LEN = [-1.35, 0, 1.35];
@@ -46,7 +45,7 @@ export class Race {
     const R = rng(seed);
     this.t0 = 0; this.stk = new Map(); this.rst = -1e9; liveInit(this); this.traffic = [];
     if (mode === 'chase' || mode === 'duel') for (let j = 0, n = mode === 'duel' ? 8 : 13; j < n; j++) this.traffic.push({ s0: 45 + (T.N - 60) * (j / n) + R() * 20, v: (12 + R() * 5) / T.step, d: (R() < 0.5 ? -1 : 1) * (0.28 + R() * 0.3), kind: Math.floor(R() * 3), col: Math.floor(R() * 6), knock: 0, x: 0, y: 0, z: 0, a: 0, last: {} });
-    if (mode === 'duel') duelInit(this); if (mode === 'bomb') bombInit(this); this.rankNow();
+    if (mode === 'duel') duelInit(this); this.rankNow();
   }
   actor(i, kind, p, nm, car, col, k) {
     return { i, kind, p, nm, car, col, k, fin: 0, rank: i + 1, hide: 0, wreck: 0, cool: 0, ai: { line: noise2(i * 7.3, 1.7) * 1.2 - 0.6, itemT: 0, seed: i * 13.7 + 3, drift: false, skill: 0.955 + 0.045 * noise2(i * 3.1, 9.2) }, net: null, inp: { steer: 0, drift: false, brake: false, nitro: false, item: false }, disp: null };
@@ -56,7 +55,7 @@ export class Race {
   send(...ev) { this.out.push(ev); this.apply(ev, true); }
   get ct() { return this.t - this.t0; } // 本回合的时钟：负数是倒计时
   stick(key, ev) { this.stk.set(key, ev); this.send(...ev); } // 不能丢的事件：对端每次都能看到，直到补上
-  sticky(l) { for (const e of l) { if (!Array.isArray(e) || !Array.isArray(e[1])) continue; const k = String(e[0]), v = e[1]; if (k === 'bomb') { if (this.bm && v[1] > this.bm.n) { this.stk.set(k, v); this.apply(v, false); } } else if (!this.stk.has(k)) { this.stk.set(k, v); this.apply(v, false); } } }
+  sticky(l) { for (const e of l) { if (!Array.isArray(e) || !Array.isArray(e[1])) continue; const k = String(e[0]), v = e[1]; if (!this.stk.has(k)) { this.stk.set(k, v); this.apply(v, false); } } }
   patrol(a) { return a.kind === 'ai' && !this.du.ord.includes(a.i); }
   dodge(a, off, hw) { return dodge(this, a, off, hw); }
   cutLine(a, look) { return cutLine(this, a, look); }
@@ -64,7 +63,7 @@ export class Race {
 
   // —— 主循环 ——
   step(dt, input) {
-    this.t += dt; if (this.du) duelStep(this, dt); const t = this.ct, T = this.T, go = t >= 0; stepLive(this, dt); if (this.bm) bombStep(this, dt);
+    this.t += dt; if (this.du) duelStep(this, dt); const t = this.ct, T = this.T, go = t >= 0; stepLive(this, dt);
     for (const l of [this.boxT, this.boltT]) for (let i = 0; i < l.length; i++) if (l[i] > 0) l[i] -= dt;
     if (this.traffic.length) this.stepTraffic(dt);
     for (const a of this.actors) {
@@ -86,7 +85,6 @@ export class Race {
       if (k.goo > 0 && (inp.nitro || inp.item || (inp.drift && !a.pd))) { k.goo = Math.max(0, k.goo - 0.16); this.see('mash', a); }
       a.pd = inp.drift;
       if (!this.du && (a.kind === 'ai' || (a.kind === 'human' && a !== this.my))) k.topMul = this.rubber(a);
-      if (this.bm) { if (a === this.my) k.topMul = 1; if (this.bm.who === a.i) k.topMul *= 1.07; }
       stepKart(k, inp, T, dt, (ty, v) => this.see(ty, a, v));
       if (inp.item && a.kind !== 'cop') this.useItem(a);
       if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.roll = 0; k.items.push(this.pick(a)); this.see('got', a, k.items[k.items.length - 1]); } }
@@ -129,7 +127,7 @@ export class Race {
     const k = a.k, T = this.T, hw = T.hw[Math.floor(k.s) % T.N], c = T.curv(k.s, 8, 24);
     let off = clamp(a.ai.line + (noise2(this.t * 0.22, a.ai.seed) - 0.5) * 0.7, -0.75, 0.75) * hw;
     off = lerp(off, -Math.sign(c) * hw * 0.62, clamp(Math.abs(c) * 34, 0, 0.8));
-    if (want != null) off = want; if (this.bm) off = bombLine(this, a, off, hw);
+    if (want != null) off = want;
     for (const o of this.traps.values()) { if (o.type === 'fake' && (o.by * 7 + a.i * 3) % 5 < 3) continue; const ds = wrapN(o.s - k.s, T.N) * T.step; if (ds > 0 && ds < 28 && Math.abs(o.d - off) < 2.4) off = o.d + (o.d > 0 ? -3.2 : 3.2); }
     for (const o of this.traffic) { const ds = wrapN(o.s - k.s, T.N) * T.step; if (ds > 0 && ds < 34 && Math.abs(o.dd - off) < 3) off = o.dd + (o.dd > 0 ? -3.7 : 3.7); }
     const cut = this.cutLine(a, 6); if (cut == null) off = this.dodge(a, clamp(off, -hw + 1.2, hw - 1.2), hw);
@@ -248,8 +246,6 @@ export class Race {
       case 'rend': if (this.du) duelEnd(this, a, b, c, d); break;
       case 'ram': if (A[b]) { if (A[b].k && !mine) this.du.hp = c; this.see('ram', A[b], c); if (A[a] === this.my) this.fx.push({ t: 'ramok', i: a, me: true, v: c }); for (const q of A) if (q.role === 'cop') q.cool = Math.max(q.cool, q.i === a ? 5.5 : 2.6); } break;
       case 'shove': { const q = A[a]; if (!q) break; if (this.isLocal(q)) { const k = q.k; k.stun = 0.9; k.stunK = 'spin'; k.sp *= 0.3; k.bT = 0; k.drift = 0; q.cool = 5; } this.see('hit', q, 'shove'); break; }
-      case 'bset': { const B = this.bm; if (!B || a <= B.n) break; const was = B.who; B.n = a; B.who = b; B.at = c / 1000; B.held = 0; if (b >= 0) this.see(was >= 0 && d >= 0 ? 'tag' : 'given', A[b], d >= 0 && A[d] ? A[d].nm : ''); break; }
-      case 'blow': if (A[a]) this.fx.push({ t: 'blow', i: a, me: a === this.my.i }); break;
       case 'emp': case 'dust': { const by = A[a]; if (!by) break; this.see(ty + 'cast', by); for (const v of A) if (v !== by && v.kind !== 'cop' && (this.du ? v.role !== by.role && Math.abs(v.k.prog - by.k.prog) * T.step < 150 : v.k.prog > by.k.prog) && this.isLocal(v) && !v.fin) { if (v.k.shield > 0) { v.k.shield = 0; this.see('block', v); } else if (v.k.inv <= 0 && v.k.rocket <= 0 && v.k.big <= 0) { v.k[ty] = ty === 'emp' ? 2.6 : 4.2; if (ty === 'emp') { v.k.bT = 0; if (v.k.drift) v.k.lvl = 0; } this.see(ty, v, by.nm); } } break; }
       case 'hit': { if (!mine) this.see('hit', A[a], b); if (A[c] === this.my && A[a] !== this.my) this.fx.push({ t: 'score', i: this.my.i, me: true, v: [A[a].nm, b] }); break; }
       case 'wreck': { const q = A[a]; if (!q || q.wreck > 0) break; q.wreck = 1.6; q.k.vy = 9; q.k.air = true; this.see('wreck', q); if (A[b] === this.my) this.fx.push({ t: 'takedown', i: this.my.i, me: true }); break; }
@@ -274,7 +270,6 @@ export class Race {
       if (b === a || b.hide > 0 || b.wreck > 0 || a.wreck > 0) continue; const q = b.k; let dx = k.x - q.x, dz = k.z - q.z, r2 = dx * dx + dz * dz;
       const G = k.big > 0 || q.big > 0; if (r2 > (G ? 60 : 32) || Math.abs(k.y - q.y) > 2.2) continue;
       { const as = Math.sin(k.h), ac = Math.cos(k.h), bs = Math.sin(q.h), bc = Math.cos(q.h), X = dx, Z = dz; r2 = 99; for (const i of LEN) for (const j of LEN) { const x = X + as * i - bs * j, z = Z + ac * i - bc * j, d = x * x + z * z; if (d < r2) { r2 = d; dx = x; dz = z; } } } // 车身当成长条：取两车上最近的一对圆
-      if (this.bm) bombTouch(this, a, b, r2);
       const th = G ? 3.3 : 2.21; if (r2 > th * th) continue; if (q.big > 0 && k.big <= 0) { this.hurt(a, 'flat', b.i); continue; } if (k.big > 0 && q.big <= 0) { if (both0(this, b)) this.hurt(b, 'flat', a.i); continue; }
       const r = Math.sqrt(r2) || 0.01, ov = th - r, ma = CARS[a.car].mass * (k.bT > 0 ? 1.4 : 1), mb = CARS[b.car].mass, sh = mb / (ma + mb), both = this.isLocal(b);
       const rv = Math.hypot(Math.sin(k.m) * k.sp - Math.sin(q.m) * q.sp, Math.cos(k.m) * k.sp - Math.cos(q.m) * q.sp);
