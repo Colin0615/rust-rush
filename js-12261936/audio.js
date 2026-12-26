@@ -41,6 +41,12 @@ export class Audio {
       case 'count': this.tone(440, 440, 0.22, 'square', 0.16); break; case 'go': this.tone(880, 880, 0.5, 'square', 0.18); this.tone(1318, 1318, 0.5, 'square', 0.1); break;
       case 'lvl': this.tone(500 + v * 230, 900 + v * 300, 0.12, 'triangle', 0.22); break; case 'mini': this.hiss(900, 3200, 0.3, 0.3, 'bandpass'); break;
       case 'spray': this.hiss(1400, 5200, 0.34, 0.45, 'bandpass'); this.tone(700, 1500, 0.12, 'square', 0.1); break; case 'nitro': this.hiss(300, 2600, 0.8, 0.6, 'bandpass'); this.tone(90, 45, 0.5, 'sawtooth', 0.3); break;
+      case 'flip': this.tone(420 + v * 120, 640 + v * 160, 0.08, 'triangle', 0.2); this.hiss(1200, 3000, 0.08, 0.14, 'bandpass'); break;
+      case 'charge': this.tone(160, v > 3 ? 1500 : 800, v > 3 ? 1.05 : 0.5, 'sawtooth', 0.12); this.hiss(300, 5000, v > 3 ? 1.05 : 0.5, 0.25, 'bandpass'); break;
+      case 'r2': [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.16, 'square', 0.1, i * 0.06)); break;
+      case 'r3': [523, 659, 784, 1047].forEach((f, i) => { this.tone(f, f, 0.24, 'square', 0.12, i * 0.08); this.tone(f * 1.5, f * 1.5, 0.24, 'triangle', 0.1, i * 0.08); }); break;
+      case 'r4': [392, 523, 659, 784, 1047, 1319, 1568].forEach((f, i) => { this.tone(f, f, i > 5 ? 0.9 : 0.24, 'square', 0.13, i * 0.085); this.tone(f / 2, f / 2, i > 5 ? 0.9 : 0.24, 'sawtooth', 0.08, i * 0.085); }); this.hiss(2000, 9000, 1.2, 0.3, 'bandpass'); break;
+      case 'water': this.hiss(500, 2400, 0.75, 0.7, 'bandpass'); break;
       case 'can': this.tone(660, 660, 0.08, 'square', 0.1); this.tone(990, 990, 0.16, 'square', 0.1, 0.08); break; case 'bolt': this.tone(1320, 1760, 0.07, 'triangle', 0.16); break;
       case 'box': this.hiss(3500, 700, 0.18, 0.3); this.tone(300, 900, 0.14, 'square', 0.1); break; case 'got': this.tone(784, 784, 0.08, 'square', 0.1); this.tone(1175, 1175, 0.2, 'square', 0.1, 0.09); break; case 'roll': this.tone(900 + Math.random() * 500, 900, 0.03, 'square', 0.05); break;
       case 'stage': [0, 0.16, 0.32].forEach((a, i) => { this.tone(196 * (i === 2 ? 1.5 : 1), 190 * (i === 2 ? 1.5 : 1), i === 2 ? 0.6 : 0.14, 'sawtooth', 0.2, a); this.tone(294 * (i === 2 ? 1.5 : 1), 290 * (i === 2 ? 1.5 : 1), i === 2 ? 0.6 : 0.14, 'square', 0.1, a); }); this.hiss(200, 3000, 0.9, 0.35, 'bandpass'); break;

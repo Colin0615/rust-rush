@@ -13,7 +13,7 @@ export function duelInit(R) {
 }
 function duelReset(R) {
   const D = R.du, T = R.T = getTrack(R.trk).fork(); D.rob = D.ord[D.r]; D.end = 0; D.hp = DU.HP; D.loot = 0; D.swapped = false; R.cashT = new Float32Array(R.cash.length); R.rst = R.t; liveInit(R); R.traps.clear(); R.shots.clear(); R.bombs.clear(); R.boxT.fill(0); R.boltT.fill(0);
-  let j = 0; for (const a of R.actors) { const k = a.k; Object.assign(k, newKart(a.car)); a.role = a.i === D.rob ? 'rob' : 'cop'; a.fin = 0; a.gone = false; a.start = 0; a.net = null; a.chg = 3; a.cool = 0; a.far = 0; a.hide = 0; a.auto = false; if (a.role === 'rob') { placeKart(k, T, 14, 0); k.prog = 14; } else { placeKart(k, T, T.N - 6 - j * 3.2, (j % 2 ? -1 : 1) * 3.4); k.prog = -(6 + j * 3.2); j++; } }
+  let j = 0; for (const a of R.actors) { const k = a.k; Object.assign(k, newKart(a.car)); k.water = a.C.water || 0; a.role = a.i === D.rob ? 'rob' : 'cop'; a.fin = 0; a.gone = false; a.start = 0; a.net = null; a.chg = 3; a.cool = 0; a.far = 0; a.hide = 0; a.auto = false; if (a.role === 'rob') { placeKart(k, T, 14, 0); k.prog = 14; } else { placeKart(k, T, T.N - 6 - j * 3.2, (j % 2 ? -1 : 1) * 3.4); k.prog = -(6 + j * 3.2); j++; } }
   R.fx.push({ t: 'round', i: -1, v: D.r });
 }
 export function duelStep(R, dt) {

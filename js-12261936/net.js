@@ -26,7 +26,7 @@ export class Net {
   offset(id) { if (id === this.me) return 0; const c = this.clk.get(id); return c ? c.off : 0; }
   rtt(id) { const c = this.clk.get(id); return c && c.s.length ? Math.round(c.rtt) : null; }
   alive(id) { if (id === this.me) return true; const q = this.list.find(x => x.id === id); return !!q && q.p.r === this.rid && Date.now() - q.t < 4000; }
-  begin(race, rid) { this.race = race; this.rid = rid; this.ev = []; this.evN = 0; this.seen.clear(); this.set({ r: rid, k: null, a: null, ev: null, sx: null }); }
+  begin(race, rid) { this.race = race; this.rid = rid; this.ev = []; this.evN = 0; this.seen.clear(); this.set({ r: rid, sv: null, k: null, a: null, ev: null, sx: null }); }
   end() { this.race = null; this.rid = null; this.set({ r: null, k: null, a: null, ev: null, sx: null, ld: null }); }
   feed(id, p) {
     const R = this.race; if (Array.isArray(p.ev)) { let last = this.seen.get(id) || 0; for (const e of p.ev) if (Array.isArray(e) && e[0] > last) { last = e[0]; try { R.apply(e.slice(1), false); } catch {} } this.seen.set(id, last); }

@@ -6,12 +6,21 @@ export const CARS = [
   { id: 'suv', name: '雪原 4×4', driver: '硬派越野车', desc: '又重又稳，撞谁谁飞', top: 1.025, acc: 0.86, turn: 0.95, charge: 0.92, mass: 1.7, bars: [4, 2, 2, 5] },
   { id: 'hatch', name: '疾风 RS', driver: '拉力小钢炮', desc: '轻、灵、攒气快，怕被撞', top: 0.98, acc: 1.16, turn: 1.1, charge: 1.18, mass: 0.75, bars: [2, 5, 5, 1] },
   { id: 'super', name: '赤焰 V12', driver: '中置超级跑车', desc: '极速最高，直线王，弯里要会漂', top: 1.045, acc: 0.94, turn: 0.96, charge: 1.02, mass: 1.15, bars: [5, 3, 2, 4] },
+  { id: 'kei', name: '豆丁 660', driver: '方盒小车', desc: '车身窄，能钻缝；被打中后恢复最快', price: 6000, top: 0.975, acc: 1.1, turn: 1.13, charge: 1.1, mass: 0.6, bars: [2, 4, 5, 1], rad: 0.86, rec: 0.6 },
+  { id: 'drift', name: '夜樱 2000', driver: '后驱老跑车', desc: '漂移攒氮气快三成', price: 12000, top: 1.0, acc: 1.02, turn: 1.08, charge: 1.3, mass: 0.95, bars: [3, 3, 5, 2] },
+  { id: 'rally', name: '北极狐 WR', driver: '四驱拉力车', desc: '冰雪不打滑，冲出路面也不怎么减速', price: 15000, top: 1.0, acc: 1.12, turn: 1.05, charge: 1.02, mass: 1.1, bars: [3, 4, 4, 3], noIce: true, offr: 0.86 },
+  { id: 'muscle', name: '黑熊 V8', driver: '肌肉车', desc: '氮气喷得更久，弯里爱甩尾', price: 18000, top: 1.035, acc: 1.04, turn: 0.96, charge: 0.98, mass: 1.35, bars: [5, 4, 2, 4], bo: 1.35, tail: 0.1 },
+  { id: 'ev', name: '闪电 E', driver: '电动轿跑', desc: '起步最猛，氮气会自己慢慢回', price: 25000, top: 1.01, acc: 1.36, turn: 1.0, charge: 0.95, mass: 1.25, bars: [3, 5, 3, 4], reg: 0.022 },
+  { id: 'plow', name: '开路者', driver: '铲雪车', desc: '顶开前车，落石雪堆一碰就碎', price: 30000, top: 1.01, acc: 0.88, turn: 0.95, charge: 1.0, mass: 2.6, bars: [3, 2, 2, 5], crush: true, cam: 0.95 },
+  { id: 'fire', name: '红巨人', driver: '消防车', desc: '每局三发水炮，把前车冲打滑', price: 30000, top: 1.015, acc: 0.92, turn: 0.96, charge: 1.0, mass: 2.1, bars: [3, 2, 2, 5], water: 3, cam: 0.95 },
+  { id: 'hyper', name: '天隼 R', driver: '赛道级超跑', desc: '全场极速最高，但很怕撞', price: 50000, top: 1.07, acc: 1.08, turn: 1.03, charge: 1.05, mass: 0.7, bars: [5, 4, 4, 1], rec: 1.3 },
 ];
 export const COLORS = [
   { name: '竞速红', a: 0xc4121c, b: 0x1a1b20 }, { name: '珠光白', a: 0xe9ebe8, b: 0x2b2d34 }, { name: '深海蓝', a: 0x1546ab, b: 0xb9c0ca },
   { name: '钛银', a: 0x8d959f, b: 0x1a1b20 }, { name: '曜石黑', a: 0x17181d, b: 0x8d959f }, { name: '日落橙', a: 0xe8650e, b: 0x1a1b20 },
 ];
 
+export const starMul = s => 1 + (s - 1) * 0.2; // 配件每升一星，效果多两成
 export const TOP = 44, GRAV = 26;
 const _l = {};
 
@@ -22,6 +31,7 @@ export function newKart(car) {
     gauge: 0, cans: 0, bT: 0, bP: 0, bolts: 0, items: [], roll: 0,
     stun: 0, stunK: '', goo: 0, emp: 0, dust: 0, shield: 0, rocket: 0, mag: 0, magTo: -1, pull: 0, inv: 0, big: 0, tire: 0, tw: 0,
     draft: 0, trick: 0, tricked: false, fall: 0, wallT: 0, wrong: 0, topMul: 1, pitch: 0, roll3: 0, braking: false, off: false, ice: false, jumpY: 0, combo: 0, comboT: 0, prevDrift: false,
+    nosT: 0, nosN: 0, revT: 0, rv: false, rage: 0, slow: 0, fldT: 0, emb: 0, zapT: 0, water: 0, watT: 0,
   };
 }
 
@@ -30,6 +40,7 @@ export function placeKart(k, T, s, d) {
   k.x = o.x; k.y = o.y; k.z = o.z; k.gy = o.y; k.h = k.m = o.a; k.s = mod(s, T.N); k.d = d; k.vy = 0; k.air = false; k.drift = 0; k.slip = 0;
 }
 
+const NOFX = {};
 export function boost(k, t, p) { if (k.bT <= 0 || p >= k.bP) k.bP = p; k.bT = Math.max(k.bT, t); }
 
 export function addGauge(k, v) {
@@ -40,8 +51,8 @@ export function addGauge(k, v) {
 
 // out(type, data) 收集表现事件
 export function stepKart(k, inp, T, dt, out) {
-  const C = CARS[k.car];
-  for (const t of ['stun', 'goo', 'emp', 'dust', 'shield', 'rocket', 'mag', 'pull', 'inv', 'win', 'wallT', 'relT', 'comboT', 'big', 'tire', 'tw']) if (k[t] > 0) k[t] = Math.max(0, k[t] - dt);
+  const C = k.C || CARS[k.car], X = C.fx || NOFX;
+  for (const t of ['nosT', 'slow', 'watT', 'stun', 'goo', 'emp', 'dust', 'shield', 'rocket', 'mag', 'pull', 'inv', 'win', 'wallT', 'relT', 'comboT', 'big', 'tire', 'tw']) if (k[t] > 0) k[t] = Math.max(0, k[t] - dt);
   if (k.bT > 0) { k.bT -= dt; if (k.bT <= 0) { k.bT = 0; k.bP = 0; } }
 
   if (k.fall > 0) { // 掉崖：短暂下落后放回赛道
@@ -51,6 +62,10 @@ export function stepKart(k, inp, T, dt, out) {
   }
 
   const ctrl = k.stun <= 0 && k.goo <= 0;
+  if (k.rv && ctrl) { k.rv = false; if (X.revenge) { boost(k, 1.2 * starMul(X.revenge), 0.33); k.sp = Math.max(k.sp, 22); out('revenge'); } }
+  if (C.reg && ctrl && addGauge(k, C.reg * dt)) out('can');
+  if (X.rev) { const was = k.revT > 3; k.revT = k.sp > TOP * C.top * k.topMul * 0.93 && !k.drift ? k.revT + dt : 0; if (!was && k.revT > 3) out('rev'); }
+  if (X.field) { if (k.shield > 0) k.fldT = 0; else if ((k.fldT += dt) > 25 / starMul(X.field)) { k.fldT = 0; k.shield = 25; out('field'); } }
   const steer = ctrl ? clamp(inp.steer, -1, 1) : 0;
   k.st = damp(k.st, k.tire > 0 ? clamp(steer + Math.sin(k.tire * 9) * 0.4, -1, 1) : steer, 13, dt);
 
@@ -62,16 +77,17 @@ export function stepKart(k, inp, T, dt, out) {
 
   // —— 小喷 / 氮气 ——
   if (ctrl && inp.nitro) {
-    if (k.win > 0) { boost(k, 0.55 + 0.2 * k.winL, 0.3); k.win = 0; k.combo = k.comboT > 0 ? k.combo + 1 : 1; k.comboT = 4; if (addGauge(k, 0.08 + 0.03 * Math.min(4, k.combo))) out('can'); out('spray', k.combo); }
-    else if (k.cans > 0 && k.emp <= 0 && !k.air) { k.cans--; boost(k, 2.7, 0.36); out('nitro'); }
+    if (k.win > 0) { boost(k, (0.55 + 0.2 * k.winL) * (X.mini ? 1 + 0.3 * starMul(X.mini) : 1), 0.3); k.win = 0; k.combo = k.comboT > 0 ? k.combo + 1 : 1; k.comboT = 4; if (addGauge(k, 0.08 + 0.03 * Math.min(4, k.combo))) out('can'); out('spray', k.combo); }
+    else if (k.cans > 0 && k.emp <= 0 && !k.air) { if (X.saver && ++k.nosN > (X.saver > 2 ? 2 : 3)) { k.nosN = 0; out('saver'); } else k.cans--; const t = 2.7 * (C.bo || 1) * (X.long ? 1 + 0.3 * starMul(X.long) : 1); boost(k, t, 0.36); k.nosT = t; out('nitro'); }
   }
 
   // —— 目标极速 ——
-  let max = TOP * C.top * k.topMul * (1 + Math.min(10, k.bolts) * 0.006);
-  if (k.off && k.bT <= 0 && !k.rocket && k.big <= 0) max *= 0.6;
+  let max = TOP * C.top * k.topMul * (1 + Math.min(10, k.bolts) * 0.006) * (1 + (k.revT > 3 ? 0.022 * starMul(X.rev) : 0) + k.rage);
+  if (k.off && k.bT <= 0 && !k.rocket && k.big <= 0) max *= C.offr || 0.6;
   if (k.drift) max *= 0.965;
   if (k.emp > 0) max *= 0.62;
   if (k.tire > 0) max *= 0.7;
+  if (k.slow > 0) max *= 0.8;
   if (k.big > 0) max *= 1.09;
   if (k.pull > 0) max *= 0.84;
   if (k.mag > 0) max *= 1.3;
@@ -86,12 +102,12 @@ export function stepKart(k, inp, T, dt, out) {
   else k.sp -= Math.min((k.off ? 34 : 13) * dt, k.sp - max);
 
   // —— 转向 ——
-  const v = Math.abs(k.sp), dirSign = k.sp < 0 ? -1 : 1;
+  const ice = k.ice && !C.noIce, v = Math.abs(k.sp), dirSign = k.sp < 0 ? -1 : 1;
   if (k.air) { k.h -= k.st * 0.5 * dt; k.m -= k.st * 0.35 * dt; }
   else if (k.drift) {
     k.driftT += dt;
-    const inw = k.st * k.drift, rate = (0.74 + (inw > 0 ? 0.92 : 0.7) * inw) * C.turn * (k.ice ? 0.86 : 1);
-    const target = 0.40 + 0.30 * Math.max(0, inw) + (k.ice ? 0.16 : 0);
+    const inw = k.st * k.drift, rate = (0.74 + (inw > 0 ? 0.92 : 0.7) * inw) * C.turn * (ice ? 0.86 : 1);
+    const target = 0.40 + 0.30 * Math.max(0, inw) + (ice ? 0.16 : 0) + (C.tail || 0);
     k.slip = damp(k.slip, target, 5.5, dt);
     k.m -= k.drift * rate * dt; k.h = k.m - k.drift * k.slip;
     if (addGauge(k, (0.10 + 0.36 * k.slip) * (k.sp / TOP) * C.charge * dt)) out('can');
@@ -100,7 +116,7 @@ export function stepKart(k, inp, T, dt, out) {
   } else {
     const f = clamp(v / 11, 0, 1) * lerp(1, 0.68, clamp(v / 60, 0, 1));
     k.h -= k.st * 1.62 * C.turn * f * dirSign * dt;
-    const grip = k.ice ? 2.6 : k.relT > 0 ? 5 : 10 * (T.def.grip || 1), df = wrapA(k.h - k.m);
+    const grip = ice ? 2.6 : k.relT > 0 ? 5 : 10 * (T.def.grip || 1), df = wrapA(k.h - k.m);
     k.m += df * (1 - Math.exp(-grip * dt));
     if (k.relT > 0) k.h -= df * (1 - Math.exp(-4 * dt));
     k.sp -= Math.abs(k.st) * v * 0.028 * dt * 2;
@@ -124,7 +140,7 @@ export function stepKart(k, inp, T, dt, out) {
       const hit = into * v;
       if (hit > 5 && k.wallT <= 0) { out('wall', hit); k.wallT = 0.25; }
       if (k.drift && into > 0.42) endDrift(k, false, out);
-      k.sp *= 1 - clamp(into * into * 1.1 + 0.25 * dt, 0, 0.8);
+      k.sp *= 1 - clamp(into * into * 1.1 + 0.25 * dt, 0, 0.8) * (X.wall ? 0.4 / starMul(X.wall) : 1);
       const fwd = Math.cos(rel) >= 0 ? wa : wa + Math.PI, away = fwd + sd * 0.05 * (Math.cos(rel) >= 0 ? 1 : -1);
       const turn = wrapA(away - k.m); k.m += turn; k.h += wrapA(away - k.h) * (k.drift ? 0.12 : 0.35);
     }
@@ -152,9 +168,9 @@ export function stepKart(k, inp, T, dt, out) {
 }
 
 export function endDrift(k, good, out) {
-  if (!k.drift) return;
+  if (!k.drift) return; const X = k.C && k.C.fx || NOFX;
   k.drift = 0; k.relT = 0.3;
-  if (good && k.lvl > 0) { boost(k, [0, 0.35, 0.6, 1.0][k.lvl], [0, 0.18, 0.22, 0.27][k.lvl]); k.win = 0.6; k.winL = k.lvl; out('mini', k.lvl); }
+  if (good && k.lvl > 0) { boost(k, [0, 0.35, 0.6, 1.0][k.lvl] * (X.mini ? 1 + 0.3 * starMul(X.mini) : 1), [0, 0.18, 0.22, 0.27][k.lvl]); k.win = 0.6; k.winL = k.lvl; out('mini', k.lvl); }
   else if (good && k.driftT > 0.3) { k.win = 0.5; k.winL = 0; out('window'); }
   k.lvl = 0; k.slip = 0;
 }

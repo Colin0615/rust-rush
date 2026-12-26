@@ -44,18 +44,22 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 .bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bars div{font-size:13px;font-weight:600}.bars i{display:flex;gap:2px;margin-top:3px}.bars b{height:9px;flex:1;background:#0002;border:2px solid var(--ink)}.bars b.on{background:var(--rust)}
 .sw{display:flex;gap:7px}.sw button{width:44px;height:38px;border:4px solid var(--ink);border-radius:8px 5px 9px 4px;flex:1;max-width:58px}.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bone),0 0 0 6px var(--ink)}
 #pick{position:absolute;left:calc(var(--sl) + 12px);right:calc(var(--sr) + 12px);top:47%;display:flex;justify-content:space-between;pointer-events:none}#pick button{pointer-events:auto;width:56px;height:56px}
-#nick{width:100%;height:46px;border:4px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;padding:0 12px;font-size:17px;font-weight:600;-webkit-user-select:text;user-select:text}
 @media (min-aspect-ratio:1/1){#home{flex-direction:row}#home>.top{flex-direction:column;justify-content:flex-start;gap:12px;flex:1}#garage{width:min(400px,50%);align-self:center;gap:9px;padding:12px}#pick{right:calc(var(--sr) + min(400px,50%) + 34px);top:66%}.logo{font-size:52px}#garage h2{font-size:28px}#garage .btn{min-height:50px;font-size:23px;padding:10px}}
+.cash{font:400 25px/1 var(--f);background:var(--ink);color:#b8f08a;border-radius:7px 4px 8px 4px;padding:6px 11px;white-space:nowrap}
+.wal{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:-2px}#bWho{display:flex;gap:7px;align-items:center;min-height:38px;border:3px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;padding:3px 10px 3px 4px;font-weight:600;font-size:15px}#bWho b{font:400 19px/1 var(--f);background:var(--teal);color:#fff;border-radius:5px;padding:4px 8px;white-space:nowrap}#bWho span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:8em}
+#garage .btn.sm{min-height:46px;font-size:20px}#garage.lock h2 span::after{content:"没买";font:600 13px var(--b);background:var(--red);color:#fff;border-radius:5px;padding:2px 7px;margin-left:8px;vertical-align:4px}
+@media (min-aspect-ratio:1/1){#garage{gap:7px!important}#garage .btn.sm{min-height:42px;font-size:19px;padding:6px}#garage p{font-size:14px;line-height:1.3}.sw button{height:32px}.cash{font-size:21px}#bWho{min-height:34px}#garage h2{font-size:26px!important}}
 </style>
 <section class="scr" id="home">
   <div class="top"><h1 class="logo">废铁狂飙</h1><button class="sq" id="bSet" aria-label="设置"></button></div>
   <div id="pick"><button class="sq" id="bPrev" aria-label="上一台车"></button><button class="sq" id="bNext" aria-label="下一台车"></button></div>
   <div class="card" id="garage">
+    <div class="wal"><button id="bWho" aria-label="换玩家号"><b id="wId">1 号</b><span id="wNm"></span></button><span class="cash" id="wCash">¥0</span></div>
     <h2><span id="cName">白夜 GT</span><small id="cDrv"></small></h2>
     <p id="cDesc">正在给废铁上漆…</p>
     <div class="bars" id="cBars"></div>
     <div class="sw" id="cSw" role="group" aria-label="车身颜色"></div>
-    <input id="nick" maxlength="8" placeholder="起个外号" aria-label="外号" autocomplete="off">
+    <div class="row"><button class="btn hot sm" id="bBuy" hidden></button><button class="btn alt sm" id="bShop">改装</button><button class="btn alt sm" id="bDraw">抽卡</button></div>
     <div class="row"><button class="btn hot" id="bNet" disabled>双机联机</button><button class="btn" id="bSolo" disabled>单人开跑</button></div>
   </div>
 </section>
@@ -74,12 +78,44 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <section class="scr" id="room" hidden>
   <div class="top"><h2 id="rTitle">单人赛</h2><div class="row"><button class="btn alt sm" id="bBack">返回</button></div></div>
   <div id="body">
-    <div class="card"><h3 id="pHead">车手</h3><div id="plist"></div><div id="qr" hidden><canvas id="qrC"></canvas><div>用另一台手机的相机扫这个码<b id="qrN"></b>或打开同一网址，输入这个房号</div></div><div class="row" id="lob" hidden><button class="btn alt sm" id="lCar">换车</button><button class="btn alt sm" id="lCol">换色</button></div><p id="tip"></p></div>
+    <div class="card"><h3 id="pHead">车手</h3><div id="plist"></div><div id="qr" hidden><canvas id="qrC"></canvas><div>用另一台手机的相机扫这个码<b id="qrN"></b>或打开同一网址，输入这个房号</div></div><div class="row" id="lob" style="margin-top:10px"><button class="btn alt sm" id="lCar">换车</button><button class="btn alt sm" id="lCol">换色</button><button class="btn alt sm" id="lMod">改装</button><button class="btn alt sm" id="lDraw">抽卡</button></div><p id="tip"></p></div>
     <div class="card" id="setup"><h3>赛道</h3><div class="opts tr" id="oTrk"></div><h3 style="margin-top:14px">玩法</h3><div class="opts md" id="oMode"></div><p id="mDesc"></p>
       <div style="display:grid;gap:8px;margin-top:14px"><div class="step" id="sLaps"><span>圈数</span><button class="sq" data-s="laps,-1" aria-label="减少圈数">−</button><output id="vLaps">3</output><button class="sq" data-s="laps,1" aria-label="增加圈数">＋</button></div><div class="step"><span id="sAiN">电脑对手</span><button class="sq" data-s="ai,-1" aria-label="减少电脑对手">−</button><output id="vAi">4</output><button class="sq" data-s="ai,1" aria-label="增加电脑对手">＋</button></div></div></div>
   </div>
   <button class="btn hot" id="bGo">开跑</button>
 </section>
+
+<style>
+#lob{gap:7px}#lob .btn{padding:9px 4px;font-size:18px}
+#shop{justify-content:space-between;gap:10px}#shop .top{align-items:center}#sPan{display:flex;flex-direction:column;gap:10px;height:57%;padding:11px}#sHd{display:flex;align-items:baseline;gap:10px;font:400 23px/1 var(--f)}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:none}.tabs button{font:400 21px/1 var(--f);border:4px solid var(--ink);border-radius:9px 5px 10px 5px;background:#fff;min-height:44px}.tabs button[aria-pressed=true]{background:var(--must);box-shadow:3px 3px 0 var(--ink)}
+#sBody{flex:1;min-height:0;overflow-y:auto;display:grid;gap:9px;align-content:start;padding:0 4px 8px 0;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.slots button{border:4px solid var(--ink);border-radius:9px 5px 10px 5px;background:#fff;font-weight:600;font-size:13px;line-height:1.25;padding:4px 2px;display:grid;justify-items:center}.slots i{width:38px;height:38px}.slots small{font-size:11px;color:#6b4a00;min-height:1.3em}.slots button[aria-pressed=true]{background:var(--must);box-shadow:3px 3px 0 var(--ink)}
+.part{display:flex;gap:9px;align-items:center;border:4px solid var(--ink);border-left-width:9px;border-left-color:var(--r);border-radius:9px 5px 10px 5px;background:#fff;padding:6px 8px}.part>i{width:40px;height:40px;flex:none}.part>div{flex:1}.part b{font:400 19px/1.1 var(--f);margin-right:7px}.part em{font-style:normal;font-size:12px;font-weight:700;background:var(--r);color:#fff;border-radius:4px;padding:1px 6px;white-space:nowrap}.part p{margin:2px 0 0;font-size:13px;line-height:1.3;font-weight:600}.part .btn{font-size:17px;min-height:42px;padding:6px 10px;flex:none}.part>span{font-size:12px;font-weight:600;flex:none}.part.no{background:#e9dfca}.part.no>i{filter:grayscale(1);opacity:.5}
+.spr{display:block;width:100%;aspect-ratio:260/160;background:url(img/skins.jpg) 0 0/600% 500%}
+.cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.cell{position:relative;border:4px solid var(--ink);border-radius:9px 5px 10px 5px;background:#fff;overflow:hidden;padding:0 0 4px;border-bottom:8px solid var(--r);display:grid;align-content:start;text-align:center}.cell b{font:400 16px/1.1 var(--f)}.cell em{position:absolute;left:3px;top:3px;font:700 10px/1 var(--b);background:var(--r);color:#fff;border-radius:4px;padding:2px 4px}.cell.no .spr{filter:grayscale(.85) brightness(.82)}.cell.no b{opacity:.65}.cell[aria-pressed=true]{outline:4px solid var(--rust);outline-offset:-1px}.cell .none{display:grid;place-items:center;min-height:74px;font:400 19px var(--f)}
+.plr{display:flex;align-items:center;gap:10px;font-weight:600}.plr input{flex:1;height:44px;border:4px solid var(--ink);border-radius:8px;background:#fff;text-align:center;font-size:19px;font-weight:700;color:#1d6b45;-webkit-user-select:text;user-select:text}
+.box{border:4px solid var(--ink);border-radius:10px 6px 12px 5px;background:#fff;padding:9px;display:grid;gap:8px}.box.b0{background:#ffe3b0}.box.b1{background:#e3dcff}.bh{display:flex;gap:10px;align-items:center}.bh>i{width:74px;height:54px;flex:none;border:4px solid var(--ink);border-radius:8px;background:#fff;display:grid;place-items:center;overflow:hidden;--r:#ff9a1a}.bh>i svg{height:44px}.bh b{font:400 22px/1 var(--f)}.bh em{font-style:normal;font-size:12.5px;font-weight:600;margin-left:8px}.bh p{margin:3px 0 0;font-size:12.5px;line-height:1.3;font-weight:600}.bh u{text-decoration:none;font-size:15px;color:#b3261e}.box .btn{font-size:18px;padding:8px 6px}
+.boxes{display:grid;gap:9px}.odds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.odds span{background:var(--r);color:#fff;border:3px solid var(--ink);border-radius:7px;text-align:center;font-weight:700;font-size:14px;padding:3px 0}.odds b{display:block;font-size:12px}.note{margin:0;font-size:12.5px;font-weight:600}
+@media (min-aspect-ratio:1/1){#shop{flex-direction:row}#shop>.top{flex:1;justify-content:flex-start;align-items:flex-start}#sPan{width:min(470px,57%);height:100%;padding:9px;gap:7px}.tabs button{min-height:38px;font-size:19px}#sHd{display:none}.boxes{grid-template-columns:repeat(2,minmax(0,1fr))}.bh>i{width:52px;height:44px}.bh>i svg{height:34px}.bh{align-items:flex-start}.bh em{display:block;margin:2px 0 0}.box .row{flex-direction:column;align-items:stretch}}
+#mDraw{background:rgba(16,11,18,.9);z-index:6;grid-template-rows:minmax(0,1fr) auto;gap:12px}#mDraw .row{width:min(420px,100%)}#dGrid{display:grid;gap:9px;justify-content:center;align-content:center;width:100%;perspective:900px}#dGrid.ten{display:flex;flex-wrap:wrap;max-width:372px}#dGrid.ten .gc{width:min(96px,30%)}#dGrid.one{grid-template-columns:min(230px,62%)}
+.gc{aspect-ratio:3/4;animation:din .32s both cubic-bezier(.2,1.5,.5,1)}.gi{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .36s}.gc.up .gi{transform:rotateY(180deg)}.bk,.fr{position:absolute;inset:0;border:4px solid var(--ink);border-radius:10px 6px 12px 5px;backface-visibility:hidden;-webkit-backface-visibility:hidden}.bk{display:grid;place-items:center;font:400 44px var(--f);color:var(--must);background:repeating-linear-gradient(45deg,#e2323f 0 12px,#c4232f 12px 24px);-webkit-text-stroke:8px var(--ink);paint-order:stroke fill}
+.fr{transform:rotateY(180deg);background:linear-gradient(#fff3d6 55%,var(--r));display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;justify-items:center;text-align:center;overflow:hidden}.fr em{font:700 11px/1 var(--b);background:var(--r);color:#fff;width:100%;padding:4px 0}.fr>i{display:grid;place-items:center;width:100%;height:100%}.fr>i svg{height:min(100%,46px)}.fr b{font:400 15px/1.1 var(--f)}.fr u{text-decoration:none;font:700 11px/1 var(--b);background:var(--ink);color:#b8f08a;width:100%;padding:4px 0;margin-top:3px}.fr u.bk2{color:#ffd98a}.fr p{margin:4px 10px 6px;font-size:14px;line-height:1.35;font-weight:600}
+.one .fr{grid-template-rows:auto minmax(0,1fr) auto auto auto}.one .fr em{font-size:17px;padding:7px 0}.one .fr b{font-size:27px}.one .fr>i svg{height:100px}.one .fr u{font-size:15px;padding:7px 0}.one .bk{font-size:96px}
+.gc.hot .gi{animation:shk .09s infinite alternate}.gc.hot{filter:drop-shadow(0 0 16px var(--r)) brightness(1.15)}.gc.up.hot .gi{animation:none}.gc.r2 .fr,.gc.r3 .fr,.gc.r4 .fr{box-shadow:0 0 0 3px var(--r),0 0 22px var(--r)}.gc.r4{animation:leg 1s both}.gc.r4 .fr{box-shadow:0 0 0 4px #ffe14d,0 0 40px #ff9a1a}
+#mDraw.boom::before{content:"";position:absolute;inset:0;background:repeating-conic-gradient(#ffb52a 0 9deg,#ff7a1a 9deg 18deg);animation:ray .95s both;pointer-events:none}#mDraw>*{position:relative}
+@keyframes din{0%{translate:0 -60px;scale:.4;opacity:0}100%{translate:0 0;scale:1;opacity:1}}@keyframes shk{0%{transform:rotate(-3deg)}100%{transform:rotate(3deg)}}@keyframes leg{0%{scale:1}25%{scale:1.4;z-index:3}100%{scale:1.06}}@keyframes ray{0%{opacity:1}40%{opacity:.75}100%{opacity:0;transform:rotate(20deg)}}
+@media (min-aspect-ratio:1/1){#dGrid.ten{max-width:min(620px,calc((100dvh - 110px)*2))}#dGrid.ten .gc{width:calc(20% - 8px)}#dGrid.one{grid-template-columns:min(200px,38dvh)}.gc{aspect-ratio:4/5}.one .fr b{font-size:22px}.one .fr>i svg{height:60px}.one .fr p{font-size:12px;margin:2px 6px 4px}}
+#iNum,#nick{width:100%;height:52px;border:4px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;padding:0 12px;font-size:18px;font-weight:600;-webkit-user-select:text;user-select:text}#iNum{text-align:center;font:400 34px/1 var(--f);letter-spacing:.12em}#iNum::placeholder{font-size:20px;letter-spacing:0}
+#iList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.who{border:3px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;padding:6px 9px;text-align:left;display:grid;font-size:13px;font-weight:600}.who b{font:400 20px/1.1 var(--f)}.who em{font-style:normal;color:#1d6b45}.who.on{background:var(--must)}
+#ePay{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;font-weight:600}#ePay b{flex:none;font:400 30px/1 var(--f);background:var(--ink);color:#b8f08a;border-radius:7px;padding:5px 11px;white-space:nowrap;animation:leg .6s both .5s}
+</style>
+<section class="scr" id="shop" hidden>
+  <div class="top"><button class="btn alt sm" id="sBack">返回</button><span class="cash" id="sCash">¥0</span></div>
+  <div class="card" id="sPan"><div id="sHd"><span id="sCar"></span></div><div class="tabs" id="sTabs"><button data-t="part">配件</button><button data-t="skin">皮肤</button><button data-t="orn">车顶</button><button data-t="draw">抽卡</button></div><div id="sBody"></div></div>
+</section>
+<div class="mod" id="mDraw" hidden><div id="dGrid"></div><div class="row" id="dBtn"><button class="btn alt" id="dAgain">再抽一次</button><button class="btn hot" id="dOk">收下</button></div></div>
+<div class="mod" id="mId" hidden style="z-index:7"><div class="card"><h2>你是几号玩家？</h2><p id="iMsg" role="status" style="margin:0;font-weight:600;font-size:15px"></p><input id="iNum" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="玩家号，比如 1" aria-label="玩家号" autocomplete="off"><input id="nick" maxlength="8" placeholder="外号（可以不填）" aria-label="外号" autocomplete="off"><div id="iList" hidden></div><div class="row"><button class="btn hot" id="iOk">进车库</button><button class="btn alt" id="iNo">取消</button></div></div></div>
 
 <style>
 #hud{position:absolute;inset:0;font-family:var(--f);color:var(--bone);touch-action:none}
@@ -135,13 +171,13 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 #wipe{position:absolute;inset:-2px;background:var(--ink);pointer-events:none;clip-path:polygon(0 0,0 0,0 100%,0 100%);transition:clip-path .28s steps(9);z-index:8;display:grid;place-items:center;color:var(--must);font:400 40px var(--f)}#wipe.on{clip-path:polygon(0 0,118% 0,100% 100%,0 100%);pointer-events:auto}
 </style>
 <div class="mod" id="mPause" hidden><div class="card"><h2 id="mpT">停一下</h2><button class="btn hot" id="bResume">继续</button><button class="btn alt sm" id="bSet2">设置</button><button class="btn alt sm" id="bQuit">退出比赛</button></div></div>
-<div class="mod" id="mEnd" hidden><div class="card"><h2 id="eT">完赛</h2><ol id="rl"></ol><div class="side"><p id="rBest"></p><div class="row"><button class="btn hot" id="bAgain">再来一局</button><button class="btn alt" id="bLeave">回车库</button></div></div></div></div>
+<div class="mod" id="mEnd" hidden><div class="card"><h2 id="eT">完赛</h2><ol id="rl"></ol><div class="side"><div id="ePay" hidden></div><p id="rBest"></p><div class="row"><button class="btn hot" id="bAgain">再来一局</button><button class="btn alt" id="bLeave">回车库</button></div></div></div></div>
 <div class="mod" id="mSet" hidden style="z-index:7"><div class="card"><h2>设置</h2>
   <div class="set"><span>家长模式</span><button class="btn alt sm" id="sPar"></button></div><div class="set"><span>音乐</span><button class="btn alt sm" id="sMus"></button></div><div class="set"><span>音效</span><button class="btn alt sm" id="sSfx"></button></div>
   <div class="set"><span>转向方式</span><button class="btn alt sm" id="sSteer"></button></div><div class="set"><span>比赛画面</span><button class="btn alt sm" id="sRot"></button></div><div class="set"><span>画质</span><button class="btn alt sm" id="sQ"></button></div>
   <button class="btn" id="bSetOk">好了</button></div></div>
 <style>
-#qr{display:flex;gap:12px;align-items:center;margin-top:10px;font-size:14px}#qr canvas{width:148px;height:148px;flex:none;border:4px solid var(--ink);border-radius:8px;image-rendering:pixelated}#qr b{display:block;font:400 46px/1.1 var(--f)}#lob{margin-top:10px}
+#qr{display:flex;gap:12px;align-items:center;margin-top:10px;font-size:14px}#qr canvas{width:148px;height:148px;flex:none;border:4px solid var(--ink);border-radius:8px;image-rendering:pixelated}#qr b{display:block;font:400 46px/1.1 var(--f)}
 #code{width:100%;flex:1;height:56px;border:4px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;text-align:center;font:400 30px/1 var(--f);letter-spacing:.14em;-webkit-user-select:text;user-select:text}#code::placeholder{font-size:20px;letter-spacing:0;color:#6b5f58}#nMsg{margin:0;font-weight:600;min-height:1.5em}
 @media (min-aspect-ratio:1/1){#qr canvas{width:120px;height:120px}#qr b{font-size:36px}}
 </style>
@@ -150,13 +186,13 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <div class="mod" id="mGone" hidden style="z-index:7;background:rgba(23,17,15,.86)"><div class="card" style="text-align:center"><h2>等家长回来</h2><p style="margin:0;font-weight:600">家长离开了，比赛先冻结。<br><span id="gT">60</span> 秒后自动退出</p></div></div>
 <div id="toast" role="status" hidden></div><div id="wipe"></div>
 </div>
-<script>window.RUST_V="js-12261120";window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
+<script>window.RUST_V="js-12261936";window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js"><\/script>')</script>
 <script type="module">
-if (window.THREE) import('./js-12261120/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
+if (window.THREE) import('./js-12261936/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
 else document.getElementById('cDesc').textContent = '3D 引擎没加载出来，检查网络后刷新页面';
 </script>
 </body>

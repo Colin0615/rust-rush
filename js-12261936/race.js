@@ -3,6 +3,8 @@ import { clamp, damp, lerp, mod, rng, wrapA, noise2 } from './util.js';
 import { getTrack, wrapN } from './track.js';
 import { CARS, TOP, newKart, placeKart, stepKart, boost, addGauge } from './kart.js';
 import { liveInit, stepLive, dodge, cutLine } from './live.js';
+import { build, cleanLo } from './shop.js';
+import { starMul } from './kart.js';
 import { duelInit, duelStep, duelEnd, duelHit, duelCop, duelRob } from './modes.js';
 
 export const MODES = [
@@ -19,8 +21,8 @@ export const ITEMS = {
   strip: { name: '空投钉刺', tip: '落在逃犯前面，爆他的胎' }, block: { name: '路障', tip: '在逃犯前面封路，只留一个口' },
 };
 export const AI_NAMES = ['铁锈牙', '油门婆', '半只耳', '老扳手', '喷漆罐', '缺钉子'];
-const FLAG = { L: 1, R: 2, boost: 4, shield: 8, goo: 16, stun: 32, emp: 64, rocket: 128, air: 256, brake: 512, hide: 1024, fall: 2048, trick: 4096, fin: 8192, flip: 16384, big: 32768, flat: 65536, tire: 131072 };
-const HURT = { saw: ['flip', 1.25, 0.12, 8], rocket: ['flip', 1.25, 0.12, 8], fake: ['flip', 1.25, 0.12, 9], lob: ['flip', 1.0, 0.25, 7], fire: ['spin', 0.8, 0.45, 0], rock: ['spin', 0.9, 0.3, 0], cop: ['spin', 0.55, 0.42, 0], flat: ['flat', 1.4, 0.2, 0] }, STOP = { steer: 0, drift: false, brake: false, nitro: false, item: false, gas: 0 };
+const FLAG = { L: 1, R: 2, boost: 4, shield: 8, goo: 16, stun: 32, emp: 64, rocket: 128, air: 256, brake: 512, hide: 1024, fall: 2048, trick: 4096, fin: 8192, flip: 16384, big: 32768, flat: 65536, tire: 131072, nos: 262144 };
+const HURT = { saw: ['flip', 1.25, 0.12, 8], rocket: ['flip', 1.25, 0.12, 8], fake: ['flip', 1.25, 0.12, 9], lob: ['flip', 1.0, 0.25, 7], fire: ['spin', 0.8, 0.45, 0], rock: ['spin', 0.9, 0.3, 0], cop: ['spin', 0.55, 0.42, 0], flat: ['flat', 1.4, 0.2, 0], water: ['spin', 0.95, 0.42, 0], ember: ['spin', 0.6, 0.6, 0], anti: ['flip', 1.0, 0.2, 7] }, STOP = { steer: 0, drift: false, brake: false, nitro: false, item: false, gas: 0 };
 
 const both0 = (R, b) => R.isLocal(b), A2 = (R, i) => R.actors[i] && R.actors[i].role;
 const _o = {}, _p = {}, LEN = [-1.35, 0, 1.35];
@@ -37,8 +39,12 @@ export class Race {
     this.actors = grid.map((g, i) => {
       const k = newKart(g.car), row = Math.floor(i / 2);
       placeKart(k, T, T.N - 5 - i * 3.4, (i % 2 ? 1 : -1) * 3.6); k.prog = -(5 + i * 3.4);
-      return this.actor(i, g.p ? 'human' : 'ai', g.p || null, g.nm, g.car, g.col, k);
+      return this.actor(i, g.p ? 'human' : 'ai', g.p || null, g.nm, g.car, g.col, k, g.lo);
     });
+    { // 电脑车跟着真人的配件水平长一半，免得改装后一路领跑没意思；车型差距也压缩一些
+      const H = this.actors.filter(a => a.kind === 'human'), n = H.length || 1; let up = 0, ac = 0; for (const a of H) { up += a.C.top / CARS[a.car].top - 1; ac += a.C.acc / CARS[a.car].acc - 1; }
+      for (const a of this.actors) if (a.kind === 'ai') { a.C.top = lerp(1, a.C.top, 0.6) * (1 + up / n * 0.5); a.C.acc *= 1 + ac / n * 0.5; }
+    }
     this.racers = this.actors.length;
     if (mode === 'chase') for (let c = 0; c < 2; c++) { const k = newKart(1); placeKart(k, T, 0, 0); k.prog = -1e6; const a = this.actor(this.actors.length, 'cop', null, '警长' + (c ? '副手' : ''), 1, 0, k); a.hide = 10 + c * 16; this.actors.push(a); }
     this.my = this.actors.find(a => a.p === me && a.kind === 'human') || this.actors[0];
@@ -47,8 +53,9 @@ export class Race {
     if (mode === 'chase' || mode === 'duel') for (let j = 0, n = mode === 'duel' ? 8 : 13; j < n; j++) this.traffic.push({ s0: 45 + (T.N - 60) * (j / n) + R() * 20, v: (12 + R() * 5) / T.step, d: (R() < 0.5 ? -1 : 1) * (0.28 + R() * 0.3), kind: Math.floor(R() * 3), col: Math.floor(R() * 6), knock: 0, x: 0, y: 0, z: 0, a: 0, last: {} });
     if (mode === 'duel') duelInit(this); this.rankNow();
   }
-  actor(i, kind, p, nm, car, col, k) {
-    return { i, kind, p, nm, car, col, k, fin: 0, rank: i + 1, hide: 0, wreck: 0, cool: 0, ai: { line: noise2(i * 7.3, 1.7) * 1.2 - 0.6, itemT: 0, seed: i * 13.7 + 3, drift: false, skill: 0.955 + 0.045 * noise2(i * 3.1, 9.2) }, net: null, inp: { steer: 0, drift: false, brake: false, nitro: false, item: false }, disp: null };
+  actor(i, kind, p, nm, car, col, k, lo) {
+    const L = cleanLo(lo), C = k.C = build(car, L); k.water = C.water || 0;
+    return { lo: L, C, i, kind, p, nm, car, col, k, fin: 0, rank: i + 1, hide: 0, wreck: 0, cool: 0, ai: { line: noise2(i * 7.3, 1.7) * 1.2 - 0.6, itemT: 0, seed: i * 13.7 + 3, drift: false, skill: 0.955 + 0.045 * noise2(i * 3.1, 9.2) }, net: null, inp: { steer: 0, drift: false, brake: false, nitro: false, item: false }, disp: null };
   }
   isLocal(a) { if (a.kind === 'human') { if (a.p === this.me) return true; if (this.alive(a.p)) return false; } return this.authority() === this.me; }
   isAuto(a) { return a.kind !== 'human' || a.p !== this.me; }
@@ -87,6 +94,7 @@ export class Race {
       if (!this.du && (a.kind === 'ai' || (a.kind === 'human' && a !== this.my))) k.topMul = this.rubber(a);
       stepKart(k, inp, T, dt, (ty, v) => this.see(ty, a, v));
       if (inp.item && a.kind !== 'cop') this.useItem(a);
+      this.perks(a, dt);
       if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.roll = 0; k.items.push(this.pick(a)); this.see('got', a, k.items[k.items.length - 1]); } }
       if (a.kind !== 'cop') this.pickups(a, dt);
       this.collide(a, dt);
@@ -96,7 +104,17 @@ export class Race {
     this.stepThings(dt);
     this.rankNow();
   }
-  startBoost(a) { boost(a.k, a.start === 2 ? 1.25 : 0.7, 0.32); a.k.sp = 12; this.see('start', a); }
+  // —— 车和配件的特效：都在车主自己的手机上触发 ——
+  perks(a, dt) {
+    const k = a.k, X = a.C.fx, T = this.T, D = this.du; if (a.kind === 'cop' || k.fall > 0) return; if (D && D.end) { k.rage = 0; return; }
+    if (X.rage) { let q = 0; if (D) q = a.role === 'rob' ? 1 - D.hp / 5 : clamp((this.actors[D.rob].k.prog - k.prog) * T.step / 120, 0, 1); else { const l = this.order[0]; if (l && l !== a) q = clamp((l.k.prog - k.prog) * T.step / 150, 0, 1); } k.rage = damp(k.rage, 0.05 * starMul(X.rage) * q, 1.5, dt); }
+    if (X.lap) { const n = Math.floor(k.prog / T.N); if (a.lapN == null || D && a.lapR !== D.r) { a.lapN = Math.max(0, n); a.lapR = D && D.r; } else if (n > a.lapN) { a.lapN = n; if (!a.fin && (D || n < this.laps)) { boost(k, 2.7 * starMul(X.lap), 0.36); k.nosT = Math.max(k.nosT, 2.7); this.see('star', a); } } }
+    if (X.storm && k.nosT > 0 && k.stun <= 0) { k.zapT -= dt; if (k.zapT <= 0) { k.zapT = 0.25; for (const b of this.actors) { if (b === a || b.hide > 0 || b.fin || b.wreck > 0 || b.kind === 'cop' || D && b.role === a.role || (b.zapAt || -9) > this.t - 4) continue; if ((b.k.x - k.x) ** 2 + (b.k.z - k.z) ** 2 < (6.5 * starMul(X.storm)) ** 2 && Math.abs(b.k.y - k.y) < 3) { b.zapAt = this.t; this.send('zap', a.i, b.i); break; } } } }
+    if (X.trail && k.drift && k.lvl > 0 && !k.air) { k.emb -= dt; if (k.emb <= 0) { k.emb = 0.5; this.drop(a, 'ember'); } }
+    if (k.water > 0 && a.kind === 'ai' && k.watT <= 0 && !k.items.length && !D) { const b = this.ahead(a), g = b ? (b.k.prog - k.prog) * T.step : 99; if (g > 4 && g < 20 && Math.abs(b.k.d - k.d) < 2 && noise2(this.t, a.ai.seed + 9) > 0.6) this.spray(a); }
+  }
+  spray(a) { const k = a.k; if (k.water <= 0 || k.watT > 0) return; k.water--; k.watT = 1.4; this.send('water', a.i); }
+  startBoost(a) { boost(a.k, (a.start === 2 ? 1.25 : 0.7) * (a.C.fx.launch ? 1 + 0.6 * starMul(a.C.fx.launch) : 1), 0.32); a.k.sp = 12; this.see('start', a); }
 
   rubber(a) {
     let best = -1e9; for (const b of this.actors) if (b.kind === 'human' && !b.fin) best = Math.max(best, b.k.prog);
@@ -118,7 +136,7 @@ export class Race {
     else if (need < 0.6 || k.sp < 18 || Math.sign(-diff) !== Math.sign(k.drift || -c) && Math.abs(diff) > 0.12) a.ai.drift = false;
     if (a.ai.drift) {
       const dir = k.drift || Math.sign(-c); let rate = Math.abs(T.curv(k.s, 0, 8)) * k.sp + -diff * dir * 2.4;
-      const n = (rate / CARS[k.car].turn - 0.74); I.steer = dir * clamp(n / (n > 0 ? 0.92 : 0.7), -1, 1); if (!k.drift && Math.abs(I.steer) < 0.4) I.steer = dir * 0.5; I.drift = true;
+      const n = (rate / a.C.turn - 0.74); I.steer = dir * clamp(n / (n > 0 ? 0.92 : 0.7), -1, 1); if (!k.drift && Math.abs(I.steer) < 0.4) I.steer = dir * 0.5; I.drift = true;
     } else { I.steer = clamp(-diff * 2.8, -1, 1); I.drift = false; }
     I.brake = need > 1.9 && k.sp > 30 && k.bT <= 0; I.nitro = false; I.item = false; I.gas = 1;
     return I;
@@ -202,7 +220,7 @@ export class Race {
   // —— 使用道具 ——
   id() { return (this.me || 'x').slice(0, 5) + (uid++).toString(36); }
   useItem(a) {
-    const k = a.k; if (!k.items.length || this.du && this.du.end || k.stun > 0 || k.goo > 0 || k.fall > 0 || k.rocket > 0) return;
+    const k = a.k; if (!k.items.length && k.water > 0 && k.stun <= 0 && k.goo <= 0 && k.fall <= 0 && !(this.du && this.du.end)) return this.spray(a); if (!k.items.length || this.du && this.du.end || k.stun > 0 || k.goo > 0 || k.fall > 0 || k.rocket > 0) return;
     const it = k.items.shift(), T = this.T, tg = this.ahead(a); this.see('use', a, it);
     if (it === 'nitro') { boost(k, 1.7, 0.42); }
     else if (it === 'shield') k.shield = 9;
@@ -246,6 +264,11 @@ export class Race {
       case 'rend': if (this.du) duelEnd(this, a, b, c, d); break;
       case 'ram': if (A[b]) { if (A[b].k && !mine) this.du.hp = c; this.see('ram', A[b], c); if (A[a] === this.my) this.fx.push({ t: 'ramok', i: a, me: true, v: c }); for (const q of A) if (q.role === 'cop') q.cool = Math.max(q.cool, q.i === a ? 5.5 : 2.6); } break;
       case 'shove': { const q = A[a]; if (!q) break; if (this.isLocal(q)) { const k = q.k; k.stun = 0.9; k.stunK = 'spin'; k.sp *= 0.3; k.bT = 0; k.drift = 0; q.cool = 5; } this.see('hit', q, 'shove'); break; }
+      case 'zap': { const v = A[b]; if (!v || !A[a]) break; this.see('zap', A[a], b); v.zapAt = this.t; if (this.isLocal(v)) { if (v.k.shield > 0) { v.k.shield = 0; this.see('block', v); } else if (v.k.inv <= 0 && v.k.rocket <= 0 && v.k.big <= 0 && !v.fin) { v.k.emp = Math.max(v.k.emp, 1.5); v.k.bT = 0; if (v.k.drift) v.k.lvl = 0; this.see('emp', v, A[a].nm); } } break; }
+      case 'water': { // 水炮：正前方一条水柱，扫到谁谁打滑
+        const q = A[a]; if (!q) break; const k = q.k, fx = Math.sin(k.h), fz = Math.cos(k.h); this.see('water', q);
+        for (const v of A) { if (v === q || v.hide > 0 || !this.isLocal(v) || this.du && v.role === q.role) continue; const dx = v.k.x - k.x, dz = v.k.z - k.z, f = dx * fx + dz * fz, r = Math.abs(dx * fz - dz * fx); if (f > 1 && f < 30 && r < 2.4 + f * 0.04 && Math.abs(v.k.y - k.y) < 4) { if (v.kind === 'cop') { if (v.wreck <= 0) this.send('wreck', v.i, a); } else this.hurt(v, 'water', a); } } break;
+      }
       case 'emp': case 'dust': { const by = A[a]; if (!by) break; this.see(ty + 'cast', by); for (const v of A) if (v !== by && v.kind !== 'cop' && (this.du ? v.role !== by.role && Math.abs(v.k.prog - by.k.prog) * T.step < 150 : v.k.prog > by.k.prog) && this.isLocal(v) && !v.fin) { if (v.k.shield > 0) { v.k.shield = 0; this.see('block', v); } else if (v.k.inv <= 0 && v.k.rocket <= 0 && v.k.big <= 0) { v.k[ty] = ty === 'emp' ? 2.6 : 4.2; if (ty === 'emp') { v.k.bT = 0; if (v.k.drift) v.k.lvl = 0; } this.see(ty, v, by.nm); } } break; }
       case 'hit': { if (!mine) this.see('hit', A[a], b); if (A[c] === this.my && A[a] !== this.my) this.fx.push({ t: 'score', i: this.my.i, me: true, v: [A[a].nm, b] }); break; }
       case 'wreck': { const q = A[a]; if (!q || q.wreck > 0) break; q.wreck = 1.6; q.k.vy = 9; q.k.air = true; this.see('wreck', q); if (A[b] === this.my) this.fx.push({ t: 'takedown', i: this.my.i, me: true }); break; }
@@ -256,10 +279,12 @@ export class Race {
   hurt(a, type, by) {
     const k = a.k; if (k.inv > 0 || k.rocket > 0 || k.big > 0 || k.fall > 0 || a.fin || k.stun > 0 || k.goo > 0) return false;
     if (k.shield > 0) { k.shield = 0; k.inv = 0.6; this.see('block', a); return false; }
-    k.drift = 0; k.lvl = 0; k.bT = 0; k.bolts = Math.max(0, k.bolts - 2); k.mag = 0;
+    if (a.C.fx.grip && (type === 'oil' || type === 'spike' || type === 'strip')) { k.inv = 0.5; this.see('grip', a); return false; }
+    if (this.actors[by] && this.actors[by] !== a) k.rv = true;
+    k.drift = 0; k.lvl = 0; k.bT = 0; k.nosT = 0; k.bolts = Math.max(0, k.bolts - 2); k.mag = 0;
     if (type === 'goo') { k.goo = 2.3; k.inv = 0; }
     else if (type === 'strip') { k.tire = 3; k.inv = 0.4; }
-    else { const [sk, st, sm, up] = HURT[type] || ['spin', 0.95, 0.42, 0]; k.stun = st; k.stunK = sk; k.sp *= sm; if (up) { k.vy = up; k.air = true; k.airT = 0; k.y += 0.1; } k.inv = st + 1.5; }
+    else { let [sk, st, sm, up] = HURT[type] || ['spin', 0.95, 0.42, 0]; st *= a.C.rec || 1; k.stun = st; k.stunK = sk; k.sp *= sm; if (up) { k.vy = up; k.air = true; k.airT = 0; k.y += 0.1; } k.inv = st + 1.5; }
     this.see('hit', a, type); this.send('hit', a.i, type, by); return true;
   }
 
@@ -270,8 +295,8 @@ export class Race {
       if (b === a || b.hide > 0 || b.wreck > 0 || a.wreck > 0) continue; const q = b.k; let dx = k.x - q.x, dz = k.z - q.z, r2 = dx * dx + dz * dz;
       const G = k.big > 0 || q.big > 0; if (r2 > (G ? 60 : 32) || Math.abs(k.y - q.y) > 2.2) continue;
       { const as = Math.sin(k.h), ac = Math.cos(k.h), bs = Math.sin(q.h), bc = Math.cos(q.h), X = dx, Z = dz; r2 = 99; for (const i of LEN) for (const j of LEN) { const x = X + as * i - bs * j, z = Z + ac * i - bc * j, d = x * x + z * z; if (d < r2) { r2 = d; dx = x; dz = z; } } } // 车身当成长条：取两车上最近的一对圆
-      const th = G ? 3.3 : 2.21; if (r2 > th * th) continue; if (q.big > 0 && k.big <= 0) { this.hurt(a, 'flat', b.i); continue; } if (k.big > 0 && q.big <= 0) { if (both0(this, b)) this.hurt(b, 'flat', a.i); continue; }
-      const r = Math.sqrt(r2) || 0.01, ov = th - r, ma = CARS[a.car].mass * (k.bT > 0 ? 1.4 : 1), mb = CARS[b.car].mass, sh = mb / (ma + mb), both = this.isLocal(b);
+      const th = G ? 3.3 : 1.105 * ((a.C.rad || 1) + (b.C.rad || 1)); if (r2 > th * th) continue; if (q.big > 0 && k.big <= 0) { this.hurt(a, 'flat', b.i); continue; } if (k.big > 0 && q.big <= 0) { if (both0(this, b)) this.hurt(b, 'flat', a.i); continue; }
+      const r = Math.sqrt(r2) || 0.01, ov = th - r, ma = a.C.mass * (k.bT > 0 ? 1.4 : 1), mb = b.C.mass, sh = mb / (ma + mb), both = this.isLocal(b);
       const rv = Math.hypot(Math.sin(k.m) * k.sp - Math.sin(q.m) * q.sp, Math.cos(k.m) * k.sp - Math.cos(q.m) * q.sp);
       if (this.du && a.role === 'rob' && b.role === 'cop') duelHit(this, a, b, rv);
       if (this.du && b.role === 'rob' && a.role === 'cop' && both) duelHit(this, b, a, rv);
@@ -283,17 +308,21 @@ export class Race {
           if (this.isLocal(cop) && cop.cool <= 0) cop.cool = 7;
         }
       }
+      if (!this.du && b.C.fx.anti && q.nosT > 0 && !(k.nosT > 0 && a.C.fx.anti) && a.kind !== 'cop' && (q.x - k.x) * Math.sin(q.m) + (q.z - k.z) * Math.cos(q.m) < 0) { this.hurt(a, 'anti', b.i); continue; }
       if (k.rocket > 0 && both) this.hurt(b, 'rocket', a.i);
       if (q.rocket > 0) { this.hurt(a, 'rocket', b.i); continue; }
       const push = ov * (both ? sh : sh * 1.15); k.x += dx / r * push; k.z += dz / r * push;
       const along = -(dx * Math.sin(k.m) + dz * Math.cos(k.m)) / r; if (along > 0.55 && k.sp > q.sp) k.sp = Math.max(q.sp, k.sp - (k.sp - q.sp) * sh * 0.9);
-      if (rv > 7 && !(a.bumpT > this.t)) { a.bumpT = this.t + 0.4; this.see('bump', a, rv); }
+      if (rv > 7 && !(a.bumpT > this.t)) { a.bumpT = this.t + 0.4; this.see('bump', a, rv);
+        if ((b.C.fx.spike || b.C.crush) && k.inv <= 0 && k.shield <= 0 && !(this.du && a.role === b.role) && (q.x - k.x) * Math.sin(q.m) + (q.z - k.z) * Math.cos(q.m) < 0) { // 被狼牙杠或铲雪车从后面顶上
+          if (b.C.fx.spike) { k.slow = 1.1 * starMul(b.C.fx.spike); this.see('spiked', a); }
+          if (b.C.crush) { const sd = (k.x - q.x) * -Math.cos(q.m) + (k.z - q.z) * Math.sin(q.m) >= 0 ? 1 : -1; k.m -= sd * 0.3; k.h -= sd * 0.18; k.sp *= 0.86; if (k.drift) { k.drift = 0; k.lvl = 0; } this.see('plowed', a); } } }
     }
     for (let j = 0; j < this.traffic.length; j++) {
       const o = this.traffic[j], dx = k.x - o.x, dz = k.z - o.z; if (dx * dx + dz * dz > 200 || Math.abs(k.y - o.y) > 2.5) { o.last[a.i] = 0; continue; }
       const f = dx * Math.sin(o.a) + dz * Math.cos(o.a), r = -dx * Math.cos(o.a) + dz * Math.sin(o.a), was = o.last[a.i] || 0;
       if (Math.abs(f) < 3.7 && Math.abs(r) < 2.35 && o.knock <= 0 && a.kind !== 'cop') {
-        if (k.bT > 0 && CARS[a.car].mass > 1.5 || k.rocket > 0 || k.big > 0 || a.role === 'cop' && a.kind === 'ai') { this.send('tr', j); this.see('bump', a, 30); } else if (this.hurt(a, 'traffic', a.i)) this.send('tr', j); else { k.sp = Math.min(k.sp, 20); this.send('tr', j); }
+        if (k.bT > 0 && a.C.mass > 1.5 || a.C.crush && k.sp > 24 || a.C.fx.anti && k.nosT > 0 || k.rocket > 0 || k.big > 0 || a.role === 'cop' && a.kind === 'ai') { this.send('tr', j); this.see('bump', a, 30); } else if (this.hurt(a, 'traffic', a.i)) this.send('tr', j); else { k.sp = Math.min(k.sp, 20); this.send('tr', j); }
         o.last[a.i] = 0;
       } else if (was < 0 && f >= 0 && Math.abs(r) < 4.3 && k.sp > 30 && k.stun <= 0 && a.kind !== 'cop') { if (addGauge(k, 0.2)) this.see('can', a); if (a.role === 'rob') { this.du.loot += 50; this.see('loot', a, 50); } this.see('near', a); o.last[a.i] = f; }
       else o.last[a.i] = f || 1e-6;
@@ -314,8 +343,8 @@ export class Race {
   stepThings(dt) {
     const T = this.T;
     for (const o of this.traps.values()) {
-      o.age += dt; if (o.age > 40) { this.traps.delete(o.id); continue; } if (o.age < (o.type === 'strip' ? 1.1 : 0.35)) continue;
-      for (const a of this.actors) { if (a.kind === 'cop' || a.hide > 0 || !this.isLocal(a) || (this.du && (o.type === 'strip' || A2(this, o.by) !== a.role) === (a.role === 'cop') && a.role === 'cop' && o.type === 'strip')) continue; const k = a.k; if ((k.x - o.x) ** 2 + (k.z - o.z) ** 2 < (o.type === 'strip' ? 8.5 : 5.3) && Math.abs(k.y - o.y) < 1.6 && !k.air) { this.hurt(a, o.type, o.by); this.send('gone', o.id); break; } }
+      o.age += dt; if (o.age > (o.type === 'ember' ? 4 : 40)) { this.traps.delete(o.id); continue; } if (o.age < (o.type === 'strip' ? 1.1 : 0.35)) continue;
+      for (const a of this.actors) { if (a.kind === 'cop' || a.hide > 0 || !this.isLocal(a) || o.type === 'ember' && (a.i === o.by || this.du && A2(this, o.by) === a.role) || (this.du && (o.type === 'strip' || A2(this, o.by) !== a.role) === (a.role === 'cop') && a.role === 'cop' && o.type === 'strip')) continue; const k = a.k; if ((k.x - o.x) ** 2 + (k.z - o.z) ** 2 < (o.type === 'strip' ? 8.5 : 5.3) && Math.abs(k.y - o.y) < 1.6 && !k.air) { this.hurt(a, o.type, o.by); if (o.type !== 'ember') this.send('gone', o.id); break; } }
     }
     for (const o of this.shots.values()) {
       o.age += dt; const q = this.actors[o.to];
@@ -334,7 +363,7 @@ export class Race {
   // —— 联机：状态压成整数数组 ——
   encode(a) {
     const k = a.k; let f = 0; if (k.drift < 0) f |= FLAG.L; if (k.drift > 0) f |= FLAG.R; if (k.bT > 0) f |= FLAG.boost; if (k.shield > 0) f |= FLAG.shield; if (k.goo > 0) f |= FLAG.goo; if (k.stun > 0) f |= FLAG.stun; if (k.stun > 0 && k.stunK === 'flip') f |= FLAG.flip;
-    if (k.emp > 0) f |= FLAG.emp; if (k.rocket > 0) f |= FLAG.rocket; if (k.air) f |= FLAG.air; if (k.braking) f |= FLAG.brake; if (a.hide > 0) f |= FLAG.hide; if (k.fall > 0) f |= FLAG.fall; if (k.trick > 0) f |= FLAG.trick; if (a.fin && !this.du) f |= FLAG.fin; if (k.big > 0) f |= FLAG.big; if (k.tire > 0) f |= FLAG.tire; if (k.stun > 0 && k.stunK === 'flat') f |= FLAG.flat;
+    if (k.emp > 0) f |= FLAG.emp; if (k.rocket > 0) f |= FLAG.rocket; if (k.air) f |= FLAG.air; if (k.braking) f |= FLAG.brake; if (a.hide > 0) f |= FLAG.hide; if (k.fall > 0) f |= FLAG.fall; if (k.trick > 0) f |= FLAG.trick; if (a.fin && !this.du) f |= FLAG.fin; if (k.big > 0) f |= FLAG.big; if (k.tire > 0) f |= FLAG.tire; if (k.nosT > 0) f |= FLAG.nos; if (k.stun > 0 && k.stunK === 'flat') f |= FLAG.flat;
     const r = Math.round; return [a.i, r(k.x * 20), r(k.y * 20), r(k.z * 20), r(wrapA(k.h) * 1000), r(wrapA(k.m) * 1000), r(k.sp * 10), f, r(k.prog * 10), k.lvl, r(k.vy * 10), a.fin && !this.du ? r(a.fin * 1000) : 0, ...(this.du && a.i === this.du.rob ? [r(this.du.loot), this.du.hp, this.du.r] : [])];
   }
   receive(arr, t) { // t：发送时刻（比赛时间，秒）
@@ -358,7 +387,7 @@ export class Race {
     k.prog = damp(k.prog, n.prog + (n.sp * age) / T.step, 12, dt); if (Math.abs(k.prog - n.prog) > 30) k.prog = n.prog;
     k.air = !!(f & (FLAG.air | FLAG.fall)); if (k.air) k.y = damp(k.y, n.y + n.vy * age, 16, dt); else k.y = _p.y > -500 ? damp(k.y, _p.y, 25, dt) : n.y;
     const was = k.drift, wb = k.bT > 0; k.drift = f & FLAG.L ? -1 : f & FLAG.R ? 1 : 0; k.slip = k.drift ? 0.5 : 0; k.lvl = n.lvl; if (k.drift && !was) this.see('drift', a);
-    k.bT = f & FLAG.boost ? 0.2 : 0; if (k.bT && !wb) this.see('rboost', a); k.shield = f & FLAG.shield ? 1 : 0; k.goo = f & FLAG.goo ? 1 : 0; k.stun = f & FLAG.stun ? Math.max(k.stun - dt, 0.05) || 0.9 : 0; k.stunK = f & FLAG.flip ? 'flip' : f & FLAG.flat ? 'flat' : 'spin'; k.big = f & FLAG.big ? 1 : 0; k.tire = f & FLAG.tire ? 1 : 0; k.inv = Math.max(0, k.inv - dt);
+    k.bT = f & FLAG.boost ? 0.2 : 0; if (k.bT && !wb) this.see('rboost', a); k.shield = f & FLAG.shield ? 1 : 0; k.goo = f & FLAG.goo ? 1 : 0; k.stun = f & FLAG.stun ? Math.max(k.stun - dt, 0.05) || 0.9 : 0; k.stunK = f & FLAG.flip ? 'flip' : f & FLAG.flat ? 'flat' : 'spin'; k.big = f & FLAG.big ? 1 : 0; k.tire = f & FLAG.tire ? 1 : 0; k.nosT = f & FLAG.nos ? 0.2 : 0; k.inv = Math.max(0, k.inv - dt);
     k.emp = f & FLAG.emp ? 1 : 0; k.rocket = f & FLAG.rocket ? 1 : 0; k.braking = !!(f & FLAG.brake); k.trick = f & FLAG.trick ? Math.max(0.05, (k.trick || 1) - dt * 1.7) : 0; k.fall = 0; k.off = Math.abs(k.d) > _p.hw + 0.4;
   }
 }

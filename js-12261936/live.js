@@ -1,7 +1,7 @@
 // 会变的赛道（规则侧）：按领先者的圈数推进阶段，落石、近道、裂缝、火舌、龙卷风、火山弹
 import { clamp, lerp, mod, noise2 } from './util.js';
 import { wrapN } from './track.js';
-import { CARS, boost } from './kart.js';
+import { boost } from './kart.js';
 const _o = {};
 
 export function liveInit(R) {
@@ -49,8 +49,8 @@ const near = (k, o, r) => (k.x - o.x) ** 2 + (k.z - o.z) ** 2 < r * r && Math.ab
 
 function hitSolid(R, a, o, j) {
   const k = a.k, rr = o.r + (k.big > 0 ? 2.2 : 1.12), dx = k.x - o.x, dz = k.z - o.z, d2 = dx * dx + dz * dz; if (d2 > rr * rr || k.y - o.y > o.r * 1.5 || k.y < o.y - 3) return;
-  if (o.soft) { R.send('ob', j); if (k.bT <= 0 && k.big <= 0) k.sp *= 0.6; return; }
-  if (j >= 0 && (k.big > 0 || k.rocket > 0 || (k.bT > 0 && CARS[a.car].mass > 1.5))) { R.send('ob', j); k.sp *= 0.9; return; }
+  if (o.soft) { R.send('ob', j); if (k.bT <= 0 && k.big <= 0 && !a.C.crush) k.sp *= 0.6; return; }
+  if (j >= 0 && (k.big > 0 || k.rocket > 0 || a.C.crush || a.C.fx.anti && k.nosT > 0 || (k.bT > 0 && a.C.mass > 1.5))) { R.send('ob', j); k.sp *= 0.9; return; }
   const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d, fx = Math.sin(k.m), fz = Math.cos(k.m), into = -(nx * fx + nz * fz); k.x += nx * (rr - d); k.z += nz * (rr - d);
   if (into > 0.05) { const sd = nx * -fz + nz * fx >= 0 ? 1 : -1; k.m -= sd * into * 0.55; k.h -= sd * into * 0.4; if (k.wallT <= 0) { R.see('wall', a, into * k.sp); k.wallT = 0.3; } k.sp *= 1 - 0.6 * into * into; if (k.drift) { k.drift = 0; k.lvl = 0; k.slip = 0; } }
 }
