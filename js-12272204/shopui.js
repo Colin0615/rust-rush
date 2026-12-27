@@ -33,8 +33,8 @@ export class Shop {
 
   bind() {
     const on = (id, f) => $(id).addEventListener('click', () => { const a = this.audio; a.start(); a.mute(this.cfg.sfx, this.cfg.mus); a.play('ui'); f(); });
-    on('bShop', () => this.open('part')); on('bDraw', () => this.open('draw')); on('lMod', () => this.open('part')); on('lDraw', () => this.open('draw')); on('sBack', () => this.close()); on('bWho', () => this.who(true)); on('bBuy', () => this.buy());
-    $('sTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; this.audio.play('ui'); this.pv = null; this.tab = b.dataset.t; this.ui(); $('sBody').scrollTop = 0; });
+    on('bShop', () => this.open('part')); on('bDraw', () => this.open('draw')); on('lMod', () => this.open('part')); on('lDraw', () => this.open('draw')); on('lCar', () => this.open('car')); on('sWho', () => this.who(true)); on('sBack', () => this.close()); on('bWho', () => this.who(true)); on('bBuy', () => this.buy());
+    $('sTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; this.audio.play('ui'); this.pv = null; this.sure = null; this.cv = this.P.car; this.tab = b.dataset.t; this.ui(); $('sBody').scrollTop = 0; });
     $('sBody').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) this.act(b.dataset.a.split(',')); });
     $('sBody').addEventListener('input', e => { if (e.target.id === 'plate') { this.P.plate = cleanPlate(e.target.value); clearTimeout(this.plT); this.plT = setTimeout(() => { this.persist(); this.show(); }, 500); } });
     $('mDraw').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) { this.skip = true; return; } this.audio.play('ui'); if (b.id === 'dOk') { $('mDraw').hidden = true; this.ui(); } else this.roll(this.last[0], this.last[1]); });
@@ -42,30 +42,35 @@ export class Shop {
     $('iNum').addEventListener('input', () => { const s = this.load($('iNum').value.trim()); if (s) $('nick').value = s.nick; else if (this.P.id) $('nick').value = ''; }); $('iList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.audio.play('ui'); const s = this.load(b.dataset.id); this.go(b.dataset.id, s ? s.nick : ''); } });
   }
   who(cancel) { $('mId').hidden = false; $('iNo').hidden = !cancel; $('iMsg').textContent = '每个号有自己的钱包和车库，下次自动进'; $('iNum').value = this.P.id; $('nick').value = this.P.nick || ''; const l = $('iList'), s = this.ids().slice(0, 4); l.textContent = ''; l.hidden = !s.length; for (const q of s) { const b = el('button', 'who' + (q.id === this.P.id ? ' on' : '')); b.dataset.id = q.id; b.append(el('b', '', q.id + ' 号'), el('span', '', q.nick || ''), el('em', '', yen(q.cash))); l.append(b); } }
-  go(id, nick) { this.enter(id, nick); $('mId').hidden = true; this.G.garage(); if (this.G.scr === 'room') this.G.roomUi(); }
+  go(id, nick) { this.enter(id, nick); $('mId').hidden = true; this.cv = this.P.car; const G = this.G; if (this.tab) this.ui(); else if (G.scr === 'room') G.roomUi(); else G.garage(); }
 
   // ——— 买车 ———
-  buy() {
-    const P = this.P, c = CARS[this.vc]; if (P.cars.includes(this.vc) || !this.can()) return; if (P.cash < c.price) { this.G.toast(`还差 ${yen(c.price - P.cash)}，再跑几局`); return; }
-    if (this.sure !== this.vc) { this.sure = this.vc; $('bBuy').textContent = `确定花 ${yen(c.price)}？`; clearTimeout(this.sureT); this.sureT = setTimeout(() => { this.sure = null; this.G.garage(); }, 2600); return; }
-    clearTimeout(this.sureT); this.sure = null; P.cash -= c.price; P.cars.push(this.vc); P.car = this.vc; this.persist(); this.audio.play('r3'); this.G.toast(`${c.name} 归你了！`); this.G.garage(); this.G.pick = 1;
+  // 首页和房间里的车库共用；v 是哪台车
+  buy(v = this.vc) {
+    const P = this.P, c = CARS[v], re = () => (this.tab ? this.ui() : this.G.garage()); if (P.cars.includes(v) || !this.can()) return; if (P.cash < c.price) { this.G.toast(`还差 ${yen(c.price - P.cash)}，再跑几局`); return; }
+    if (this.sure !== v) { this.sure = v; re(); clearTimeout(this.sureT); this.sureT = setTimeout(() => { this.sure = null; if (this.G.scr !== 'race') re(); }, 3000); return; }
+    clearTimeout(this.sureT); this.sure = null; P.cash -= c.price; P.cars.push(v); P.car = this.vc = this.cv = v; this.persist(); this.audio.play('r3'); this.G.toast(`${c.name} 归你了！`); re(); this.G.pick = 1;
   }
 
   // ——— 改装间 ———
-  open(t) { if (!this.can()) return; const G = this.G; if (!this.P.cars.includes(this.vc)) this.vc = this.P.car; this.tab = t; this.pv = null; $('home').hidden = $('room').hidden = true; $('shop').hidden = false; $('sBody').scrollTop = 0; this.ui(); void G; }
-  close(silent) { if (!this.tab) return; this.tab = null; this.pv = null; $('shop').hidden = $('mDraw').hidden = true; if (silent) return; const G = this.G; if (G.scr === 'room') { $('room').hidden = false; G.roomUi(); } else { $('home').hidden = false; G.garage(); } }
-  show() { const P = this.P, l = loOf(P, P.car); if (this.pv) l[this.pv[0]] = this.pv[1]; this.G.showCars([{ car: P.car, col: P.col, lo: l }]); }
+  open(t) { if (!this.can()) return; const G = this.G; if (!this.P.cars.includes(this.vc)) this.vc = this.P.car; this.cv = this.P.car; this.sure = null; this.tab = t; this.busyFlag(1); this.pv = null; $('home').hidden = $('room').hidden = true; $('shop').hidden = false; this.ui(); $('sBody').scrollTop = 0; const s = t === 'car' && $('sBody').querySelector('.sel'); if (s) $('sBody').scrollTop = Math.max(0, s.offsetTop - $('sBody').offsetTop - 60); }
+  busyFlag(v) { const G = this.G; if (G.online && G.net && !G.race) { G.net.set(v ? { shp: 1, rdy: 0 } : { shp: 0 }); G.netDirty = true; } } // 告诉对方「在车库」
+  close(silent) { if (!this.tab) return; this.tab = null; this.pv = null; this.sure = null; this.busyFlag(0); $('shop').hidden = $('mDraw').hidden = true; if (silent) return; const G = this.G; if (G.scr === 'room') { $('room').hidden = false; G.roomUi(); } else { $('home').hidden = false; G.garage(); } }
+  show() { const P = this.P; if (this.tab === 'car') return this.G.showCars([{ car: this.cv, col: P.col, lo: P.cars.includes(this.cv) ? loOf(P, this.cv) : null }]); const l = loOf(P, P.car); if (this.pv) l[this.pv[0]] = this.pv[1]; this.G.showCars([{ car: P.car, col: P.col, lo: l }]); }
   act(a) {
     const P = this.P, E = eqOf(P, P.car), k = a[0], v = +a[1]; if (!this.can()) return; this.audio.play('ui');
     if (k === 'slot') { this.slot = v; return this.ui(); } if (k === 'draw') return this.roll(v, +a[2]);
+    if (k === 'cv') { this.cv = v; this.sure = null; if (P.cars.includes(v)) { P.car = this.vc = v; this.persist(); } return this.ui(); } if (k === 'buy') { this.cv = v; this.buy(v); return this.ui(); }
     if (k === 'eq') E.p[this.slot] = E.p[this.slot] === v ? -1 : v; if (k === 'best') { fitBest(P, P.car); this.G.toast('最好的都装上了'); }
     if (k === 'col') { P.col = v; this.pv = null; }
     if (k === 'sk' || k === 'or') { const own = k === 'sk' ? P.sk : P.or; if (v < 0 || own.includes(v)) { E[k] = v; this.pv = null; } else { this.pv = [k === 'sk' ? 5 : 6, v + 1]; this.G.toast((k === 'sk' ? SKINS : ORNS)[v].n + '：先看看，还没抽到', 1600); } }
     this.persist(); this.ui();
   }
   ui() {
-    const P = this.P, t = this.tab, B = $('sBody'), E = eqOf(P, P.car); if (!t) return; $('sCash').textContent = yen(P.cash); $('sCar').textContent = CARS[P.car].name; $('sHd').hidden = t === 'draw'; for (const b of $('sTabs').children) b.setAttribute('aria-pressed', b.dataset.t === t); this.show(); const y = B.scrollTop; let h = '';
-    if (t === 'part') {
+    const P = this.P, t = this.tab, B = $('sBody'), E = eqOf(P, P.car); if (!t) return; $('sCash').textContent = yen(P.cash); $('sCar').textContent = CARS[P.car].name; $('sHd').hidden = t === 'draw' || t === 'car'; $('sWho').children[0].textContent = (P.id || '?') + ' 号'; $('sWho').children[1].textContent = P.nick; $('sWho').children[1].hidden = !P.nick; for (const b of $('sTabs').children) b.setAttribute('aria-pressed', b.dataset.t === t); this.show(); const y = B.scrollTop; let h = '';
+    if (t === 'car') CARS.forEach((c, i) => {
+      const own = P.cars.includes(i), on = P.car === i, sel = this.cv === i; h += `<div class="part car${sel ? ' sel' : ''}" data-a="cv,${i}" style="--r:${own ? '#1aa79a' : '#b9ae98'}"><div><b>${c.name}</b><em>${c.driver}</em><p>${c.desc}</p>${sel ? `<div class="bars">${['极速', '加速', '操控', '吨位'].map((n, q) => `<div>${n}<i>${[1, 2, 3, 4, 5].map(v => `<b class="${v <= c.bars[q] ? 'on' : ''}"></b>`).join('')}</i></div>`).join('')}</div>` : ''}</div>${own ? `<button class="btn sm${on ? '' : ' alt'}" data-a="cv,${i}">${on ? '在开' : '开它'}</button>` : `<button class="btn sm buy${P.cash < c.price ? ' poor' : ''}" data-a="buy,${i}">${this.sure === i ? '确定买？' : yen(c.price)}</button>`}</div>`; });
+    else if (t === 'part') {
       h = `<div class="slots">${SLOTS.map((s, i) => { const r = E.p[i]; return `<button data-a="slot,${i}" aria-pressed="${i === this.slot}" style="--r:${r < 0 ? '#d8cfbd' : RAR[r].c}"><i>${ICON[SI[i]]}</i>${s.n}<small>${r < 0 ? '没装' : '★'.repeat(P.parts['' + i + r])}</small></button>`; }).join('')}</div>`;
       const i = this.slot, S = SLOTS[i]; for (let r = 4; r >= 0; r--) { const s = P.parts['' + i + r] || 0, f = S.fx[r], on = E.p[i] === r; h += `<div class="part${s ? '' : ' no'}" style="--r:${RAR[r].c}"><i>${ICON[SI[i]]}</i><div><b>${S.it[r]}</b><em>${RAR[r].n}${s ? ' ' + star(s) : ''}</em><p>${partTxt(i, r, s || 1)}${f ? '，' + f[1] : ''}</p></div>${s ? `<button class="btn sm${on ? '' : ' alt'}" data-a="eq,${r}">${on ? '装着' : '装上'}</button>` : '<span>没抽到</span>'}</div>`; }
       h += '<button class="btn sm" data-a="best">一键装最好的</button>';
