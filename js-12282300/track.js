@@ -262,7 +262,7 @@ export class Track {
   }
   curv(s, a, b) { let m = 0, c = 0; for (let i = a; i <= b; i += 2) { m += this.k[mod(Math.round(s) + i, this.N)]; c++; } return m / c; }
   placeItems() {
-    const N = this.N, R = rng(this.id.length * 977 + N), clear = i => { for (let j = -12; j <= 12; j++) { const q = mod(i + j, N); if (this.gap[q] || this.ramp[q] > 0) return false; } return !this.posts.some(p => p.f < 0 && Math.abs(wrapN(p.s - i, N)) < 4); };
+    const N = this.N, R = rng(this.id.length * 977 + N), clear = i => { for (let j = -12; j <= 12; j++) { const q = mod(i + j, N); if (this.gap[q] || this.ramp[q] > 0) return false; } return !this.posts.some(p => p.f < 0 && Math.abs(wrapN(p.s - i, N)) < 9); };
     this.boxes = []; this.bolts = []; this.pads = [];
     const rows = this.def.rows || 6, o = {}, put = (l, s, d) => { this.at(s, d, o); l.push({ s, d, f: -1, x: o.x, y: o.y, z: o.z, a: o.a }); };
     for (let r = 0; r < rows; r++) { let i = Math.round(N * (0.1 + r / rows * 0.95)) % N, g = 0; while (!clear(i) && g++ < N) i = (i + 1) % N; for (const e of this.hw[i] > 6.8 ? [-0.68, -0.23, 0.23, 0.68] : [-0.62, 0, 0.62]) put(this.boxes, i, e * this.hw[i]); }
