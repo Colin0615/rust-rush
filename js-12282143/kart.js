@@ -29,7 +29,7 @@ export function newKart(car) {
     car, x: 0, y: 0, z: 0, vy: 0, h: 0, m: 0, sp: 0, st: 0, s: 0, d: 0, prog: 0, gy: 0,
     air: false, airT: 0, drift: 0, driftT: 0, slip: 0, lvl: 0, relT: 0, win: 0, winL: 0,
     gauge: 0, cans: 0, bT: 0, bP: 0, bolts: 0, items: [], roll: 0,
-    stun: 0, stunK: '', goo: 0, emp: 0, dust: 0, shield: 0, rocket: 0, mag: 0, magTo: -1, pull: 0, inv: 0, big: 0, tire: 0, tw: 0,
+    stun: 0, stunK: '', goo: 0, emp: 0, dust: 0, shield: 0, rocket: 0, mag: 0, magTo: -1, pull: 0, inv: 0, big: 0, tire: 0,
     draft: 0, trick: 0, tricked: false, fall: 0, wallT: 0, wrong: 0, topMul: 1, pitch: 0, roll3: 0, braking: false, off: false, ice: false, jumpY: 0, combo: 0, comboT: 0, prevDrift: false,
     nosT: 0, nosN: 0, revT: 0, rv: false, rage: 0, slow: 0, fldT: 0, emb: 0, zapT: 0, water: 0, watT: 0,
   };
@@ -52,7 +52,7 @@ export function addGauge(k, v) {
 // out(type, data) 收集表现事件
 export function stepKart(k, inp, T, dt, out) {
   const C = k.C || CARS[k.car], X = C.fx || NOFX;
-  for (const t of ['nosT', 'slow', 'watT', 'stun', 'goo', 'emp', 'dust', 'shield', 'rocket', 'mag', 'pull', 'inv', 'win', 'wallT', 'relT', 'comboT', 'big', 'tire', 'tw']) if (k[t] > 0) k[t] = Math.max(0, k[t] - dt);
+  for (const t of ['nosT', 'slow', 'watT', 'stun', 'goo', 'emp', 'dust', 'shield', 'rocket', 'mag', 'pull', 'inv', 'win', 'wallT', 'relT', 'comboT', 'big', 'tire']) if (k[t] > 0) k[t] = Math.max(0, k[t] - dt);
   if (k.bT > 0) { k.bT -= dt; if (k.bT <= 0) { k.bT = 0; k.bP = 0; } }
 
   if (k.fall > 0) { // 掉崖：短暂下落后放回赛道
@@ -127,15 +127,14 @@ export function stepKart(k, inp, T, dt, out) {
   const ps = k.s; T.locate(k.x, k.z, k.s, _l);
   let ds = _l.s - ps; if (ds > T.N / 2) ds -= T.N; else if (ds < -T.N / 2) ds += T.N;
   k.s = _l.s; k.d = _l.d; k.prog += ds; k.ice = !!_l.ice && !k.air;
-  k.off = !k.air && (k.d > 0 ? k.d > _l.pr + 0.4 : -k.d > _l.pl + 0.4);
+  k.off = !k.air && Math.abs(k.d) > _l.hw + 0.4;
 
   // —— 护栏 ——
   const lim = k.d > 0 ? _l.wr - 1.15 : _l.wl - 1.15, over = Math.abs(k.d) - lim;
   if (over > 0) {
     const sd = Math.sign(k.d); // 右正；右向量 = (-cos, sin)
     k.x += Math.cos(_l.a) * over * sd; k.z -= Math.sin(_l.a) * over * sd; k.d = sd * lim;
-    const wa = _l.ws === sd ? _l.a - sd * Math.atan2(_l.wt, Math.max(0.12, 1 + _l.k * k.d)) : _l.a; // 近道外沿是斜的，按墙面方向滑
-    const rel = wrapA(k.m - wa), into = -Math.sin(rel) * sd * Math.sign(k.sp || 1); // 朝墙的分量
+    const wa = _l.a, rel = wrapA(k.m - wa), into = -Math.sin(rel) * sd * Math.sign(k.sp || 1); // 朝墙的分量
     if (into > 0) {
       const hit = into * v;
       if (hit > 5 && k.wallT <= 0) { out('wall', hit); k.wallT = 0.25; }

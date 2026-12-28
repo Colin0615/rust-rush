@@ -29,7 +29,7 @@ export class Shop {
   can(quiet) { const G = this.G, ok = !this.lock || G.par || (G.online && G.net && G.net.ok); if (!ok && !quiet) G.toast('先进家长的房间，才能买车和抽卡', 3000); return ok; }
 
   // ——— 赛后发钱 ———
-  award(R) { let n; if (R.du) { const q = duelBoard(R).find(x => x.a === R.my); n = payDuel(q && q.r ? q.r.loot : 0); } else n = payRace(R.racers < 2 ? 4 : R.my.rank, R.laps); this.P.cash += n; this.persist(); $('ePay').hidden = false; $('ePay').innerHTML = `<b>+${yen(n)}</b><span>${this.P.nick || this.P.id + ' 号'}，现有 ${yen(this.P.cash)}</span>`; setTimeout(() => this.audio.play('cash'), 700); return n; }
+  award(R) { let n; if (R.du) { const q = duelBoard(R).find(x => x.a === R.my); n = payDuel(q && q.r ? q.r.loot : 0); } else n = payRace(R.racers < 2 ? 4 : R.my.rank, R.laps * 3 / R.T.def.laps); this.P.cash += n; this.persist(); $('ePay').hidden = false; $('ePay').innerHTML = `<b>+${yen(n)}</b><span>${this.P.nick || this.P.id + ' 号'}，现有 ${yen(this.P.cash)}</span>`; setTimeout(() => this.audio.play('cash'), 700); return n; }
 
   bind() {
     const on = (id, f) => $(id).addEventListener('click', () => { const a = this.audio; a.start(); a.mute(this.cfg.sfx, this.cfg.mus); a.play('ui'); f(); });

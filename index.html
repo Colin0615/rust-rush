@@ -71,7 +71,7 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 #room h3{font:400 21px/1 var(--f);margin:0 0 8px}
 #plist{display:grid;gap:7px}.pl{display:flex;align-items:center;gap:9px;border:3px solid var(--ink);border-radius:8px 5px 9px 4px;background:#fff;padding:6px 10px;font-weight:600;min-height:44px}.pl .dot{width:24px;height:24px;border:3px solid var(--ink);border-radius:50%;flex:none}.pl .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl .nm{flex:1 0 3em}.pl em{font-style:normal;font-size:13px;opacity:.75;white-space:nowrap;flex:none}.pl .ok{background:var(--teal);color:#fff;border:2px solid var(--ink);border-radius:5px;padding:1px 7px;font-size:13px;opacity:1}
 #tip{font-size:14px;margin:9px 0 0}#mDesc{display:none;margin:7px 0 0;font-size:14px;font-weight:600}
-.opts{display:grid;gap:8px}.opts.tr{grid-template-columns:repeat(3,minmax(0,1fr))}.opts.tr .opt{font-size:0;min-height:0;padding:5px}.opts.tr .opt b{font-size:18px}.opt i{position:absolute;right:-5px;top:-7px;font:400 14px/1 var(--f);background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:6px;padding:2px 5px;transform:rotate(7deg);z-index:1}.opt{position:relative;border:4px solid var(--ink);border-radius:9px 5px 10px 5px;background:#fff;padding:7px 9px;text-align:left;min-height:50px;font-size:13px;line-height:1.3}.opt b{font:400 20px/1.1 var(--f);display:block}.opt canvas{display:block;width:100%;height:62px;margin-bottom:4px;border:3px solid var(--ink);border-radius:5px}.opt[aria-pressed=true]{background:var(--must);box-shadow:3px 4px 0 var(--ink)}.opt:disabled{opacity:1;cursor:default}
+.opts{display:grid;gap:8px}.opts.tr{grid-template-columns:repeat(3,minmax(0,1fr))}.opts.tr .opt{font-size:0;min-height:0;padding:5px}.opts.tr .opt b{font-size:18px}.opt u{display:inline-block;margin-top:3px;font:400 13px/1 var(--f);text-decoration:none;color:#fff;border:2px solid var(--ink);border-radius:5px;padding:2px 6px}.d1{background:#2fa35c}.d2{background:#1f86c8}.d3{background:#e07b12}.d4{background:#d8323a}.d5{background:#7a2bc4}#tDesc{margin:8px 0 0;font-weight:600;font-size:14px}.opt i{position:absolute;right:-5px;top:-7px;font:400 14px/1 var(--f);background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:6px;padding:2px 5px;transform:rotate(7deg);z-index:1}.opt{position:relative;border:4px solid var(--ink);border-radius:9px 5px 10px 5px;background:#fff;padding:7px 9px;text-align:left;min-height:50px;font-size:13px;line-height:1.3}.opt b{font:400 20px/1.1 var(--f);display:block}.opt canvas{display:block;width:100%;height:62px;margin-bottom:4px;border:3px solid var(--ink);border-radius:5px}.opt[aria-pressed=true]{background:var(--must);box-shadow:3px 4px 0 var(--ink)}.opt:disabled{opacity:1;cursor:default}
 .step{display:flex;align-items:center;gap:10px;font-weight:600}.step span{flex:1}.step output{font:400 26px/1 var(--f);min-width:32px;text-align:center}.step .sq{width:46px;height:44px;font:400 28px/1 var(--f)}
 @media (min-aspect-ratio:1/1){#bGo{min-height:48px;padding:8px}#body{grid-template-columns:minmax(0,5fr) minmax(0,8fr);align-items:start}#room h2{font-size:28px}.opts.md{grid-template-columns:repeat(5,minmax(0,1fr))}.opts.md .opt{font-size:0;min-height:0;padding:7px 5px;text-align:center}.opts.md .opt b{font-size:17px}.opts.md .opt i{top:-14px;right:-7px}#mDesc{display:block}.opts.tr{grid-template-columns:repeat(5,minmax(0,1fr))}.opts.tr .opt{padding:5px;font-size:0;min-height:0}.opts.tr .opt b{font-size:17px}.opt canvas{height:50px}}
 </style>
@@ -79,7 +79,7 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
   <div class="top"><h2 id="rTitle">单人赛</h2><div class="row"><button class="btn alt sm" id="bBack">返回</button></div></div>
   <div id="body">
     <div class="card"><h3 id="pHead">车手</h3><div id="plist"></div><div id="qr" hidden><canvas id="qrC"></canvas><div>用另一台手机的相机扫这个码<b id="qrN"></b>或打开同一网址，输入这个房号</div></div><div class="row" id="lob" style="margin-top:10px"><button class="btn alt sm" id="lCar">车库</button><button class="btn alt sm" id="lCol">换色</button><button class="btn alt sm" id="lMod">改装</button><button class="btn alt sm" id="lDraw">抽卡</button></div><p id="tip"></p></div>
-    <div class="card" id="setup"><h3>赛道</h3><div class="opts tr" id="oTrk"></div><h3 style="margin-top:14px">玩法</h3><div class="opts md" id="oMode"></div><p id="mDesc"></p>
+    <div class="card" id="setup"><h3>玩法</h3><div class="opts md" id="oMode"></div><p id="mDesc"></p><h3 style="margin-top:14px">赛道</h3><div class="opts tr" id="oTrk"></div><p id="tDesc"></p>
       <div style="display:grid;gap:8px;margin-top:14px"><div class="step" id="sLaps"><span>圈数</span><button class="sq" data-s="laps,-1" aria-label="减少圈数">−</button><output id="vLaps">3</output><button class="sq" data-s="laps,1" aria-label="增加圈数">＋</button></div><div class="step"><span id="sAiN">电脑对手</span><button class="sq" data-s="ai,-1" aria-label="减少电脑对手">−</button><output id="vAi">4</output><button class="sq" data-s="ai,1" aria-label="增加电脑对手">＋</button></div></div></div>
   </div>
   <button class="btn hot" id="bGo">开跑</button>
@@ -186,13 +186,13 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <div class="mod" id="mGone" hidden style="z-index:7;background:rgba(23,17,15,.86)"><div class="card" style="text-align:center"><h2>等家长回来</h2><p style="margin:0;font-weight:600">家长离开了，比赛先冻结。<br><span id="gT">60</span> 秒后自动退出</p></div></div>
 <div id="toast" role="status" hidden></div><div id="wipe"></div>
 </div>
-<script>window.RUST_V="js-12272204";window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
+<script>window.RUST_V="js-12282143";window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js"><\/script>')</script>
 <script type="module">
-if (window.THREE) import('./js-12272204/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
+if (window.THREE) import('./js-12282143/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
 else document.getElementById('cDesc').textContent = '3D 引擎没加载出来，检查网络后刷新页面';
 </script>
 </body>

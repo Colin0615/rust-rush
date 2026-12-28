@@ -10,9 +10,9 @@ const bankH = i => 1.35 + noise2(i * 0.11, 4.2) * 1.15;
 export function snowbanks(w) {
   const T = w.T, N = T.N, up = [0, 1, 0];
   for (let i = 0; i < N; i += 2) {
-    const j = i + 2, cz = T.cutOf[i] || T.cutOf[j % N];
-    for (const [s, gate] of cz ? [[-1, 0], [1, 0], [T.cs[i] || T.cs[j % N], 1]] : [[-1, 0], [1, 0]]) {
-      w.zn = gate ? 'c' + (cz - 1) : ''; const W = gate ? (s > 0 ? T.br : T.bl) : s > 0 ? T.wr : T.wl, w0 = W[i], w1 = W[j % N];
+    const j = i + 2;
+    for (const s of [-1, 1]) {
+      const W = s > 0 ? T.wr : T.wl, w0 = W[i], w1 = W[j % N];
       if (T.bridge[i] || T.bridge[j % N]) {
         const m = w.bag('metal', T.x[i], T.z[i]), sn = w.bag('snow', T.x[i], T.z[i]), c = i > N * 0.22 && i < N * 0.42 ? GREEN : 0x5b86a8, a = w.pt(i, s * (w0 + 0.1)), b = w.pt(j, s * (w1 + 0.1)), Y = (p, y) => [p[0], p[1] + y, p[2]];
         for (const y of [0.55, 1.15]) m.rod(Y(a, y), Y(b, y), 0.09, c, 5); m.box(0.2, 1.5, 0.2, a[0], a[1] + 0.6, a[2], c, { ry: T.a[i] }); sn.rod(Y(a, 1.3), Y(b, 1.3), 0.13, WHITE, 5); const q = w.pt(i, s * (w0 - 0.5)), e = w.pt(j, s * (w1 - 0.5)); sn.rod(q, e, 0.42, WHITE, 6); continue;
@@ -21,7 +21,6 @@ export function snowbanks(w) {
       for (let e = 0; e < 5; e++) { const uv = [e * 0.28, i / 16, e * 0.28 + 0.28, i / 16, e * 0.28 + 0.28, j / 16, e * 0.28, j / 16]; s > 0 ? g.quad(A[e], A[e + 1], B[e + 1], B[e], WHITE, uv) : g.quad(A[e + 1], A[e], B[e], B[e + 1], WHITE, uv); }
     }
   }
-  w.zn = '';
 }
 
 export function buildCity(w, { spot, board }) {

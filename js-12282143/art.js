@@ -51,8 +51,8 @@ const SIGNS_A = [
   ['除雪車出動中', '抜いたら負け', '#ffc21a', '#1c1412'], ['成吉思汗', '吹雪でも外で焼く', '#b5402c', '#fff3d6'], ['企鵝散歩中', '道をゆずって下さい', '#f3e3bf', '#1c1412'], ['温泉 熱燗', '遭難前にお立寄り', '#5b3ea6', '#ffe14d'],
 ];
 const NEON = [['居酒屋', '#e2323f', '#fff3d6'], ['焼鳥', '#ffc21a', '#1c1412'], ['拉麺', '#ff6a1f', '#fff6df'], ['炉端焼', '#17110f', '#ffb340'], ['麻雀', '#12a99b', '#fff6df'], ['酒場', '#8a2be2', '#fff0a8'], ['銭湯', '#1f7fd8', '#ffffff'], ['蟹', '#f3e3bf', '#e2323f']];
-function texNeon() {
-  const P = new Pen(1024, 83, false), g = P.g, r = P.r; NEON.forEach(([t, bg, fg], i) => { const x = i * 128; g.fillStyle = bg; g.fillRect(x, 0, 128, 512); g.strokeStyle = fg; g.lineWidth = 7; g.strokeRect(x + 13, 13, 102, 486); g.strokeStyle = '#17110f'; g.lineWidth = 12; g.strokeRect(x + 4, 4, 120, 504); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const n = t.length, z = n === 1 ? 104 : n === 2 ? 98 : 92; g.font = `400 ${z}px ${FONT}`; [...t].forEach((c, j) => { const y = 256 + (j - (n - 1) / 2) * (n > 2 ? 138 : 170); g.lineWidth = 14; g.strokeStyle = '#17110f'; g.strokeText(c, x + 67, y + 4); g.fillStyle = fg; g.fillText(c, x + 64, y); }); for (let q = 0; q < 3; q++) P.hatch(x + 20 + r() * 88, r() * 512, 5, 22, 0.8, 6, 2); }); return P.tex(false);
+function texNeon(list = NEON) {
+  const P = new Pen(1024, 83, false), g = P.g, r = P.r; list.forEach(([t, bg, fg], i) => { const x = i * 128; g.fillStyle = bg; g.fillRect(x, 0, 128, 512); g.strokeStyle = fg; g.lineWidth = 7; g.strokeRect(x + 13, 13, 102, 486); g.strokeStyle = '#17110f'; g.lineWidth = 12; g.strokeRect(x + 4, 4, 120, 504); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const n = t.length, z = n === 1 ? 104 : n === 2 ? 98 : 92; g.font = `400 ${z}px ${FONT}`; [...t].forEach((c, j) => { const y = 256 + (j - (n - 1) / 2) * (n > 2 ? 138 : 170); g.lineWidth = 14; g.strokeStyle = '#17110f'; g.strokeText(c, x + 67, y + 4); g.fillStyle = fg; g.fillText(c, x + 64, y); }); for (let q = 0; q < 3; q++) P.hatch(x + 20 + r() * 88, r() * 512, 5, 22, 0.8, 6, 2); }); return P.tex(false);
 }
 function texGround() {
   const P = new Pen(512, 23), r = P.r, S = 512; P.fill(grey(222));
@@ -143,6 +143,9 @@ export function texWords() {
 
 let TX = null;
 let SX = null;
+export const cityTextures = d => ({ signs: texSigns(d.signs), neon: texNeon(d.neon) });
+export const signText = d => (d.snow ? [SIGNS_A, NEON] : [d.signs || [], d.neon || []]).flat(2).filter(t => t[0] !== '#').join('') + (d.banner || '废铁狂飙');
+export const freshSigns = d => (d.snow ? { signs: texSigns(SIGNS_A), neon: texNeon() } : d.signs ? cityTextures(d) : null);
 export const snowTextures = () => SX || (SX = { road: texRoadSnow(), signs: texSigns(SIGNS_A), neon: texNeon() });
 export const textures = () => TX || (TX = { road: texRoad(), ground: texGround(), rock: texRock(), metal: texMetal(), sheet: texSheet(), signs: texSigns(), fx: texFx(), crate: texCrate() });
 
@@ -167,7 +170,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
 const FS = `
-uniform sampler2D map, map2; uniform vec3 uSun, uLit, uShade, uFog, uTint; uniform vec2 uFogR; uniform float uT, uId, uCrease, uGlow, uScale, uHatch, uNight, uFlash;
+uniform sampler2D map, map2; uniform vec3 uSun, uLit, uShade, uFog, uTint; uniform vec2 uFogR; uniform float uT, uId, uCrease, uGlow, uScale, uHatch, uNight, uFlash, uEm;
 varying vec3 vN, vW, vC; varying vec2 vUv;
 float line(float v, float w){ float f = abs(fract(v) - 0.5); float a = fwidth(v) * 0.9 + 0.001; return 1.0 - smoothstep(w - a, w + a, f); }
 void main(){
@@ -182,7 +185,10 @@ void main(){
     tx = texture2D(map, vUv).rgb;
     #endif
   #endif
-  vec3 base = vC * uTint * tx * 1.16;
+  vec3 base = vC * uTint * tx * 1.16; float gw = uGlow;
+  #ifdef EMIS
+  float em = texture2D(map2, vUv).r; base = mix(base, tx * 1.16, em); gw = max(gw, em * uEm);
+  #endif
   float dist = length(vW - cameraPosition);
   float l = dot(n, uSun), nz = (tx.g - 0.8) * 0.22;
   float lit = smoothstep(0.0, 0.05, l - 0.08 + nz), hi = smoothstep(0.0, 0.05, l - 0.72 + nz);
@@ -196,18 +202,18 @@ void main(){
   vec3 v = normalize(cameraPosition - vW);
   float rim = smoothstep(0.62, 0.68, 1.0 - max(0.0, dot(n, v))) * lit;
   c += base * rim * 0.22 * uCrease;
-  c = mix(c, base * 1.25, uGlow); c = mix(c, vec3(1.0, 0.95, 0.8), uFlash);
+  c = mix(c, base * 1.25, gw); c = mix(c, vec3(1.0, 0.95, 0.8), uFlash);
   float f = smoothstep(uFogR.x, uFogR.y, dist); f = mix(f, floor(f * 6.0 + 0.5) / 6.0, 0.55);
-  c = mix(c, uFog, f * (1.0 - uGlow * 0.55));
+  c = mix(c, uFog, f * (1.0 - gw * 0.55));
   gl_FragColor = vec4(c, clamp(uId + dot(n, vec3(0.13, 0.21, 0.17)) * uCrease, 0.02, 0.98));
 }`;
 let idSeq = 0;
-export function ink({ map, map2, tri, tint = 0xffffff, crease = 1, glow = 0, scale = 0.06, hatch = 1, colors = true, side = T3.FrontSide, id } = {}) {
-  const tx = textures(), defines = {}; if (tri) defines.TRI = 1; else if (map) defines.TEX = 1;
+export function ink({ map, map2, tri, tint = 0xffffff, crease = 1, glow = 0, scale = 0.06, hatch = 1, colors = true, side = T3.FrontSide, id, em } = {}) {
+  const tx = textures(), defines = {}; if (tri) defines.TRI = 1; else if (map) defines.TEX = 1; if (em) defines.EMIS = 1;
   idSeq = (idSeq + 0.37) % 1;
   return new T3.ShaderMaterial({
     vertexShader: VS, fragmentShader: FS, defines, vertexColors: colors, side,
-    uniforms: { ...U, map: { value: map || tx.metal }, map2: { value: map2 || map || tx.ground }, uTint: { value: col(tint) }, uId: { value: id ?? 0.3 + idSeq * 0.4 }, uCrease: { value: crease }, uGlow: { value: glow }, uScale: { value: scale }, uHatch: { value: hatch }, uFlash: { value: 0 } },
+    uniforms: { ...U, map: { value: map || tx.metal }, map2: { value: map2 || map || tx.ground }, uTint: { value: col(tint) }, uId: { value: id ?? 0.3 + idSeq * 0.4 }, uCrease: { value: crease }, uGlow: { value: glow }, uScale: { value: scale }, uHatch: { value: hatch }, uFlash: { value: 0 }, uEm: { value: em || 0 } },
   });
 }
 // 透明叠加（保留 alpha 里的描边 id）
@@ -216,12 +222,12 @@ export function overlay(fs, uniforms = {}, opt = {}) {
 }
 
 // ————— 天空 —————
-export function makeSky(pal, night, plain) {
+export function makeSky(pal, night, plain, moon) {
   const m = new T3.ShaderMaterial({
     side: T3.BackSide, depthWrite: false, depthTest: false,
-    uniforms: { ...U, a: { value: col(pal.skyTop) }, b: { value: col(pal.skyMid) }, c: { value: col(pal.skyLow) }, cl: { value: col(pal.cloud) }, cs: { value: col(pal.cloudShade) }, plain: { value: plain ? 1 : 0 }, aur: { value: 0 } },
+    uniforms: { ...U, a: { value: col(pal.skyTop) }, b: { value: col(pal.skyMid) }, c: { value: col(pal.skyLow) }, cl: { value: col(pal.cloud) }, cs: { value: col(pal.cloudShade) }, plain: { value: plain ? 1 : 0 }, moon: { value: moon ? 1 : 0 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `uniform vec3 a,b,c,cl,cs,uSun; uniform float uT,uNight,plain,aur; varying vec3 d;
+    fragmentShader: `uniform vec3 a,b,c,cl,cs,uSun; uniform float uT,uNight,plain,moon; varying vec3 d;
     float h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
     float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
     float fb(vec2 p){ return n(p)*0.5+n(p*2.1+3.1)*0.27+n(p*4.3+7.7)*0.15+n(p*8.9)*0.08; }
@@ -234,10 +240,10 @@ export function makeSky(pal, night, plain) {
         bool ringF = rr>1.42 && rr<2.02; bool front = (mp.y*0.94-mp.x*0.34)<0.0;
         if(r<1.0){ float sh = step(0.12, dot(vec3(mp,sqrt(max(0.0,1.0-r*r))), normalize(vec3(0.5,0.45,0.5))) + (n(mp*7.0)-0.5)*0.25); vec3 mc = mix(mix(a,b,0.45), mix(b,vec3(1.0),0.45), sh); float cr = n(mp*4.6+2.0); mc *= cr>0.68?0.84:1.0; mc = mix(mc, vec3(0.09,0.07,0.08), smoothstep(0.013,0.004,abs(cr-0.68))*0.8); mc = mix(mc, vec3(0.09,0.07,0.08), smoothstep(0.965,0.985,r)); k = mc; }
         if(ringF && (front || r>1.0)){ float e = min(abs(rr-1.42),min(abs(rr-2.02),abs(rr-1.72))); k = mix(mix(b,vec3(1.0),0.3), vec3(0.09,0.07,0.08), smoothstep(0.05,0.03,e)); } }
-      if(plain<0.5 && uNight>0.5){ vec2 sp = v.xz/(abs(y)+0.35)*26.0; float s=h(floor(sp)); vec2 f=fract(sp)-0.5; if(s>0.93 && y>0.05) k=mix(k,vec3(1.0,0.95,0.85),step(length(f),0.07+0.12*fract(s*77.0))); }
+      if(moon>0.5){ vec3 qd = normalize(vec3(0.42,0.34,0.84)); float r = acos(clamp(dot(v,qd),-1.0,1.0))/0.085; if(r<1.0){ float cr = n(v.xy*46.0+2.0); k = mix(vec3(1.0,0.97,0.84), vec3(0.86,0.84,0.78), step(0.6,cr)); k = mix(k, vec3(0.09,0.07,0.10), smoothstep(0.93,0.97,r)); } else k += vec3(0.16,0.17,0.2)*(r<1.5?0.8:r<2.3?0.45:r<3.4?0.2:0.0); }
+      if((plain<0.5||moon>0.5) && uNight>0.5){ vec2 sp = v.xz/(abs(y)+0.35)*26.0; float s=h(floor(sp)); vec2 f=fract(sp)-0.5; if(s>0.93 && y>0.05) k=mix(k,vec3(1.0,0.95,0.85),step(length(f),0.07+0.12*fract(s*77.0))); }
       vec2 p = v.xz/(max(y,0.0)+0.22)*1.15 + vec2(uT*0.006,0.0); float f = fb(p*vec2(1.0,1.6)); float m = smoothstep(0.02,0.16,y)*(1.0-smoothstep(0.75,0.95,y));
       float t = mix(0.75,0.52,m); if(f>t && y>0.004){ float s2 = fb(p*vec2(1.0,1.6)+vec2(0.10,0.13)); vec3 cc = s2>t+0.02 ? cs : cl; float hl = step(0.5,fract((p.x+p.y*0.6)*24.0)); cc = s2>t+0.02 ? mix(cc, cc*0.82, hl*0.7) : cc; k = mix(cc, vec3(0.10,0.07,0.08), smoothstep(0.014,0.007,f-t)*0.9); k = mix(k, c, (1.0-m)*0.5); }
-      if(aur>0.01 && y>0.03){ vec2 q=v.xz/(y+0.30); float w=q.x*0.9+sin(q.y*1.3+uT*0.16)*0.8+fb(q*0.7+uT*0.03)*2.2; float band=abs(fract(w*0.45)-0.5)*2.0; float a2=smoothstep(0.52,0.98,band)*smoothstep(0.03,0.2,y)*smoothstep(1.0,0.55,y); a2=floor(a2*4.0+0.6)/4.0; float ray=0.72+0.28*step(0.5,fract(w*9.0+q.y*2.0)); k=mix(k, mix(vec3(0.20,1.0,0.66),vec3(0.72,0.35,1.0),smoothstep(0.2,0.6,y))*ray, a2*0.78*aur); }
       gl_FragColor=vec4(k,0.5); }`,
   });
   const s = new T3.Mesh(new T3.IcosahedronGeometry(10, 3), m); s.frustumCulled = false; s.renderOrder = -10; return s;
