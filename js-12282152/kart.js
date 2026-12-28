@@ -11,7 +11,7 @@ export const CARS = [
   { id: 'rally', name: '北极狐 WR', driver: '四驱拉力车', desc: '冰雪不打滑，冲出路面也不怎么减速', price: 15000, top: 1.0, acc: 1.12, turn: 1.05, charge: 1.02, mass: 1.1, bars: [3, 4, 4, 3], noIce: true, offr: 0.86 },
   { id: 'muscle', name: '黑熊 V8', driver: '肌肉车', desc: '氮气喷得更久，弯里爱甩尾', price: 18000, top: 1.035, acc: 1.04, turn: 0.96, charge: 0.98, mass: 1.35, bars: [5, 4, 2, 4], bo: 1.35, tail: 0.1 },
   { id: 'ev', name: '闪电 E', driver: '电动轿跑', desc: '起步最猛，氮气会自己慢慢回', price: 25000, top: 1.01, acc: 1.36, turn: 1.0, charge: 0.95, mass: 1.25, bars: [3, 5, 3, 4], reg: 0.022 },
-  { id: 'plow', name: '开路者', driver: '铲雪车', desc: '顶开前车，落石雪堆一碰就碎', price: 30000, top: 1.01, acc: 0.88, turn: 0.95, charge: 1.0, mass: 2.6, bars: [3, 2, 2, 5], crush: true, cam: 0.95 },
+  { id: 'plow', name: '开路者', driver: '铲雪车', desc: '顶开前车，路上的货车一撞就飞', price: 30000, top: 1.01, acc: 0.88, turn: 0.95, charge: 1.0, mass: 2.6, bars: [3, 2, 2, 5], crush: true, cam: 0.95 },
   { id: 'fire', name: '红巨人', driver: '消防车', desc: '每局三发水炮，把前车冲打滑', price: 30000, top: 1.015, acc: 0.92, turn: 0.96, charge: 1.0, mass: 2.1, bars: [3, 2, 2, 5], water: 3, cam: 0.95 },
   { id: 'hyper', name: '天隼 R', driver: '赛道级超跑', desc: '全场极速最高，但很怕撞', price: 50000, top: 1.07, acc: 1.08, turn: 1.03, charge: 1.05, mass: 0.7, bars: [5, 4, 4, 1], rec: 1.3 },
 ];
