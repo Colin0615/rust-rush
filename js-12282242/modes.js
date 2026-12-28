@@ -43,7 +43,7 @@ export function duelCop(R, a, dt) {
   const D = R.du, p = R.actors[D.rob], k = a.k, T = R.T, gap = (p.k.prog - k.prog) * T.step, hw = T.hw[Math.floor(k.s) % T.N]; if (a.cool > 0) a.cool -= dt;
   k.topMul = clamp((p.k.sp + clamp(gap * 0.4, -9, 11) - (a.cool > 0 ? 9 : 0)) / TOP, 0.5, gap > 60 ? 1.18 : R.patrol(a) ? 1.02 : 1.07);
   let off = gap < 24 && gap > -6 && a.cool <= 0 ? p.k.d : clamp(p.k.d * 0.4 + Math.sin(R.t * 0.6 + a.i * 2.1) * 3.4, -hw + 2, hw - 2);
-  off = R.dodge(a, clamp(off, -hw + 1.2, hw - 1.2));
+  off = R.dodge(a, off);
   const I = R.drive(a, off, dt); a.ramT = (a.ramT || 0) - dt; if (gap > 5 && gap < 26 && a.cool <= 0 && a.ramT <= 0 && Math.abs(T.curv(k.s, 2, 14)) < 0.012) { a.ramT = (R.patrol(a) ? 11 : 6.5) + 5 * noise2(R.t, a.ai.seed); boost(k, 0.8, 0.24); }
   if (k.items.length && gap > 0 && gap < 120) { a.ai.itemT -= dt; if (a.ai.itemT <= 0) { I.item = true; a.ai.itemT = 6 + 6 * noise2(R.t, a.ai.seed + 2); } }
   return I;

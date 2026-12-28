@@ -1,5 +1,6 @@
 // 赛道场景：路面、护栏、地形、地标、场上物件
 import { rng, clamp, lerp, smooth, mod, fbm, noise2, TAU } from './util.js';
+import { side, gapEnds, edges, posts, signs } from './forkart.js';
 import { Geo, ink, overlay, textures, snowTextures, cityTextures, signText, freshSigns, U, col, makeSky, mat, FONT } from './art.js';
 import { sawGeo, bombGeo, oilGeo, spikeGeo, boltGeo, trafficGeo, plowGeo } from './models.js';
 import { carMat } from './cars.js';
@@ -28,9 +29,9 @@ export class World {
       sheet: ink({ map: tx.sheet, crease: 0.5, id: 0.7, side: T3.DoubleSide }), metal: ink({ map: tx.metal, crease: 1, id: 0.35 }), rock: ink({ map: tx.rock, map2: tx.ground, tri: true, scale: 0.075, crease: 0.55, id: 0.3 }),
       sign: ink({ map: cx ? cx.signs : sx ? sx.signs : tx.signs, crease: 0, hatch: 0.4, glow: def.night ? 0.8 : 0.1, id: 0.5, side: T3.DoubleSide }), glow: ink({ glow: def.night ? 1 : 0.55, hatch: 0, crease: 0.3, id: 0.55 }), leaf: ink({ map: tx.metal, crease: 0.8, id: 0.25 }), ...(cx ? { neon: ink({ map: cx.neon, crease: 0, hatch: 0, glow: def.night ? 0.95 : 0.35, id: 0.52 }) } : {}), ...(sx ? { neon: ink({ map: sx.neon, crease: 0, hatch: 0, glow: 0.95, id: 0.52 }), snow: ink({ map: tx.ground, tint: 0xf6f9ff, crease: 0.14, hatch: 0.55, id: 0.5 }) } : {}),
     };
-    this.samp = []; for (let i = 0; i < T.N; i += 3) if (!T.bridge[i]) this.samp.push(i);
+    this.fw = T.F.map(F => side(this, F)); this.support();
     this.sky = makeSky(pal, def.night, def.plainSky || def.moon, def.moon); this.root.add(this.sky);
-    this.road(); this.barriers(); this.terrain(); this.gantry(); this.corners(); this.scenery(); if (!this.T.def.snow) spectators(this); this.dv = new DuelView(this); this.flush(); this.dynamics(); this.refont();
+    for (const w of [this, ...this.fw]) { w.road(); w.barriers(); } gapEnds(this); edges(this); posts(this); signs(this); this.terrain(); this.gantry(); this.corners(); this.scenery(); if (!this.T.def.snow) spectators(this); this.dv = new DuelView(this); this.flush(); this.dynamics(); this.refont();
   }
   // 招牌用的字体是按字分片下载的：没到齐就先画上，到齐后重画一遍
   refont() {
@@ -60,30 +61,34 @@ export class World {
       const gg = this.bag('ground', T.x[i], T.z[i]); const uv = p => [p[0] / 13, p[2] / 13];
       const strip = (A, B, C, D, cc) => { const oo = gg.p.length / 3; for (const p of [A, B, C, D]) { const w = uv(p); gg.vert(p[0], p[1], p[2], 0, 1, 0, w[0], w[1], cc); } gg.ix.push(oo, oo + 1, oo + 2, oo, oo + 2, oo + 3); };
       const sc = c.copy(sand).multiplyScalar(T.tunnel[i] ? 0.6 : 1).clone();
-      strip(this.pt(i, -T.wl[i] - 0.4, -0.06), this.pt(i, -h0, -0.03), this.pt(j, -h1, -0.03), this.pt(j, -T.wl[j % N] - 0.4, -0.06), sc); strip(this.pt(i, h0, -0.03), this.pt(i, T.wr[i] + 0.4, -0.06), this.pt(j, T.wr[j % N] + 0.4, -0.06), this.pt(j, h1, -0.03), sc);
-      if (!T.bridge[i]) { const dk = sc.clone().multiplyScalar(0.93); strip(this.pt(i, -T.wl[i] - 9, -3.4), this.pt(i, -T.wl[i] - 0.4, -0.06), this.pt(j, -T.wl[j % N] - 0.4, -0.06), this.pt(j, -T.wl[j % N] - 9, -3.4), dk); strip(this.pt(i, T.wr[i] + 0.4, -0.06), this.pt(i, T.wr[i] + 9, -3.4), this.pt(j, T.wr[j % N] + 9, -3.4), this.pt(j, T.wr[j % N] + 0.4, -0.06), dk); }
+      for (const s of [-1, 1]) { // 岔路口那一段路肩直接铺成柏油，两条路连成一片
+        const b = s < 0 ? 1 : 2, X = s < 0 ? T.wl : T.wr, A = this.pt(i, s * h0, -0.03), B = this.pt(i, s * (X[i] + 0.4), -0.06), C = this.pt(j, s * (X[j % N] + 0.4), -0.06), D = this.pt(j, s * h1, -0.03);
+        if (T.nw[i] & b & ~T.op[i]) { if (this.isFork) continue; const oo = g.p.length / 3, L = s < 0 ? [B, A, D, C] : [A, B, C, D]; L.forEach((p, q) => g.vert(p[0], p[1] + (p === A || p === D ? 0.03 : 0.02), p[2], 0, 1, 0, 0.22 + (p === B || p === C ? 0.12 : 0), (q > 1 ? j : i) * V, c)); g.ix.push(oo, oo + 1, oo + 2, oo, oo + 2, oo + 3); continue; }
+        s < 0 ? strip(B, A, D, C, sc) : strip(A, B, C, D, sc);
+      }
+      if (!T.bridge[i]) { const dk = sc.clone().multiplyScalar(0.93), rk = this.bag('rock', T.x[i], T.z[i]); for (const s of [-1, 1]) { const b = s < 0 ? 1 : 2, X = s < 0 ? T.wl : T.wr, P = (ii, d, y) => this.pt(ii, s * (X[ii % N] + d), y), wall = (A, B, y) => { const a = [A[0], y, A[2]], e = [B[0], y, B[2]]; s < 0 ? rk.quad(a, e, B, A, pal.rock) : rk.quad(e, a, A, B, pal.rock); }; if ((T.op[i] | T.cl[i]) & b) { if (T.nw[i] & b & ~T.op[i]) continue; wall(P(i, 0.4, -0.06), P(j, 0.4, -0.06), T.y[i] - 17); continue; } if (T.nw[i] & T.nw[j % N] & b) continue; const wd = this.isFork ? 5 : 9, A = P(i, 0.4, -0.06), B = P(i, wd, -3.4), C = P(j, wd, -3.4), D = P(j, 0.4, -0.06); s < 0 ? strip(B, A, D, C, dk) : strip(A, B, C, D, dk); if (i % 4 === 0) (this.lo || (this.lo = {}))[s] = this.height(B[0], B[2]); if (this.lo && this.lo[s] < B[1] - 0.6) wall(B, C, this.lo[s] - 5); } }
       else { // 桥梁：侧梁与底板
         const m = this.bag('metal', T.x[i], T.z[i]), L0 = this.pt(i, -T.wl[i] - 0.4, -0.05), L1 = this.pt(j, -T.wl[j % N] - 0.4, -0.05), R0 = this.pt(i, T.wr[i] + 0.4, -0.05), R1 = this.pt(j, T.wr[j % N] + 0.4, -0.05), dn = (p, y) => [p[0], p[1] - y, p[2]], bc = i % 8 < 4 ? 0xb06a42 : 0x9a5636, u = [i * 0.3, 0, i * 0.3 + 0.3, 0, i * 0.3 + 0.3, 0.4, i * 0.3, 0.4];
         m.quad(dn(L1, 2), dn(L0, 2), L0, L1, bc, u); m.quad(dn(R0, 2), dn(R1, 2), R1, R0, bc, u); m.quad(dn(R0, 2), dn(L0, 2), dn(L1, 2), dn(R1, 2), 0x5a4048, u);
         if (i % 16 === 0) { const base = this.height(T.x[i], T.z[i]); if (this.clear(T.x[i], T.z[i], 3, true)) for (const s of [-0.7, 0.7]) { const p = this.pt(i, s * h0, -2), q = this.pt(i, s * h0 * 1.25); m.rod([q[0], base - 1, q[2]], p, 0.8, 0x8a7a80, 8, 0.6); } }
       }
       // 路缘石
-      if (Math.abs(T.k[i]) > 0.0125 && i % 2 === 0 && !T.ramp[i]) { const kb = this.bag('kerb', T.x[i], T.z[i]), cc = (i >> 2) % 2 ? pal.accent : BONE; for (const s of [-1, 1]) { const a = this.pt(i, s * (h0 - 0.35), 0.03), b = this.pt(i, s * (h0 + 0.75), 0.13), d = this.pt(i + 2, s * (h1 - 0.35), 0.03), e = this.pt(i + 2, s * (h1 + 0.75), 0.13); s > 0 ? kb.quad(a, b, e, d, cc) : kb.quad(b, a, d, e, cc); } }
+      if (Math.abs(T.k[i]) > 0.0125 && i % 2 === 0 && !T.ramp[i]) { const kb = this.bag('kerb', T.x[i], T.z[i]), cc = (i >> 2) % 2 ? pal.accent : BONE; for (const s of [-1, 1]) { if (T.nw[i] & ~T.op[i] & (s < 0 ? 1 : 2) || this.isFork && (i < T.fork.qa || i > T.fork.qb)) continue; const a = this.pt(i, s * (h0 - 0.35), 0.03), b = this.pt(i, s * (h0 + 0.75), 0.13), d = this.pt(i + 2, s * (h1 - 0.35), 0.03), e = this.pt(i + 2, s * (h1 + 0.75), 0.13); s > 0 ? kb.quad(a, b, e, d, cc) : kb.quad(b, a, d, e, cc); } }
     }
     // 断崖端面
-    if (T.gapC >= 0) for (const s of [-1, 1]) { const i = mod(T.gapC + s * (T.gapH + 1), N), a = T.a[i], f = [Math.sin(a) * s, Math.cos(a) * s]; const g = this.bag('rock', T.x[i], T.z[i]); g.box(T.wl[i] + T.wr[i] + 5, 34, 11, T.x[i] + f[0] * 5.3, T.y[i] - 17.4, T.z[i] + f[1] * 5.3, pal.rock, { ry: a, tx: 1, tz: 1 }); }
+    if (T.gapC >= 0 && !this.isFork) for (const s of [-1, 1]) { const i = mod(T.gapC + s * (T.gapH + 1), N), a = T.a[i], f = [Math.sin(a) * s, Math.cos(a) * s]; const g = this.bag('rock', T.x[i], T.z[i]); g.box(T.wl[i] + T.wr[i] + 5, 34, 11, T.x[i] + f[0] * 5.3, T.y[i] - 17.4, T.z[i] + f[1] * 5.3, pal.rock, { ry: a, tx: 1, tz: 1 }); }
   }
   barriers() {
-    if (this.T.def.snow) return snowbanks(this); if (CITY[this.T.def.props]) return;
+    if (this.T.def.snow) return snowbanks(this); if (CITY[this.T.def.props]) return; const nw = this.T.nw;
     const T = this.T, N = T.N, R = this.R, pal = this.pal, isl = T.def.props === 'volcano', pc = isl ? [pal.wall, 0xd8a868, 0x9a6a3c, 0xe8c88a, pal.wall, 0x3fa8a0, pal.accent] : [pal.wall, pal.wall, 0xb0573a, 0x5c8f8a, 0xd9b26a, 0x8a7f86, pal.accent];
     for (let i = 0; i < N; i += 3) {
       if (T.gap[i] || T.gap[(i + 3) % N] || T.gap[mod(i - 1, N)] || T.tunnel[i]) continue;
       for (const s of [-1, 1]) {
-        const WW = s > 0 ? T.wr : T.wl, w0 = WW[i], w1 = WW[(i + 3) % N], g = this.bag('sheet', T.x[i], T.z[i]), h = 0.95 + R() * 0.75, c = col(pc[Math.floor(R() * pc.length)]).multiplyScalar(0.92 + R() * 0.16), n = T.def.id === 'frost' && R() < 0.35;
+        if ((nw[i] | nw[(i + 3) % N]) & (s < 0 ? 1 : 2)) continue; const WW = s > 0 ? T.wr : T.wl, w0 = WW[i], w1 = WW[(i + 3) % N], g = this.bag('sheet', T.x[i], T.z[i]), h = 0.95 + R() * 0.75, c = col(pc[Math.floor(R() * pc.length)]).multiplyScalar(0.92 + R() * 0.16), n = T.def.id === 'frost' && R() < 0.35;
         const a = this.pt(i, s * w0, -0.2), b = this.pt(i + 3.0, s * w1, -0.2), A = [a[0], a[1] + h + 0.2, a[2]], B = [b[0], b[1] + h + 0.2 + (R() - 0.5) * 0.2, b[2]], uo = R(), uv = [uo, 0.02, uo + 0.42, 0.02, uo + 0.42, 0.97, uo, 0.97]; s < 0 ? g.quad(a, b, B, A, c, uv) : g.quad(b, a, A, B, c, uv);
         if (T.def.night && (i / 3 | 0) % 4 === (s > 0 ? 0 : 2)) { const q0 = [a[0], A[1] + 0.05, a[2]], q1 = [b[0], B[1] + 0.05, b[2]]; this.bag('glow', T.x[i], T.z[i]).rod(q0, q1, 0.085, [0x19e0c8, 0xff3d8b][s > 0 ? 0 : 1], 5); }
         const m = this.bag('metal', T.x[i], T.z[i]), p = this.pt(i, s * (w0 + 0.18), -0.4); m.box(0.24, 1.9 + R() * 0.7, 0.24, p[0], p[1] + 0.95, p[2], R() < 0.5 ? 0x6a5a5c : 0x8c5a3a, { ry: T.a[i], rz: (R() - 0.5) * 0.12 });
-        if (n) { const q = this.pt(i + 1.5, s * w0, h - 0.05); this.bag('leaf', T.x[i], T.z[i]).box(0.5, 0.26, 5.6, q[0], q[1], q[2], 0xffffff, { ry: T.a[i], tx: 0.5 }); }
+        if (n) this.bag('leaf', T.x[i], T.z[i]).rod([A[0], A[1] + 0.06, A[2]], [B[0], B[1] + 0.06, B[2]], 0.24, 0xffffff, 5);
         if (Math.abs(T.k[i]) > 0.02 && (s > 0) === (T.k[i] > 0) && R() < 0.6) for (let q = 0; q < 2; q++) { const u = this.pt(i + q * 1.2, s * (w0 - 0.55)); for (let y = 0; y < 2; y++) m.tor(0.42, 0.2, u[0], u[1] + 0.18 + y * 0.36, u[2], y ? 0xe9dcc4 : 0x3b3338, { rx: Math.PI / 2, seg: 9 }); }
       }
     }
@@ -101,15 +106,24 @@ export class World {
     if (id === 'frost') { const n = fbm(x / 130 + 1.7, z / 130 + 4.4, 4), r = 1 - Math.abs(2 * n - 1) * 1.7; return Math.pow(Math.max(0, r), 2.2) * 62 + noise2(x / 18, z / 18) * 3; }
     return fbm(x / 60, z / 60, 3) * 12 - 4;
   }
+  // 撑起地面的路段，以及要往下挖的地方（悬崖边、断口、架空的岔路底下）
+  support() {
+    const T = this.T, L = this.sup = [], C = this.dig = [], B = this.brs = []; for (let i = 0; i < T.N; i += 3) if (T.bridge[i]) B.push([T.x[i], T.z[i], T.y[i] - 2.8, Math.max(T.wl[i], T.wr[i])]); for (let i = 0; i < T.N; i += 3) if (!T.bridge[i]) L.push([T.x[i], T.z[i], T.y[i], Math.max(T.wl[i], T.wr[i])]);
+    for (const F of T.F) for (let q = F.qs; q <= F.qe; q += 3) if (!F.deck) L.push([F.x[q], F.z[q], F.y[q], F.w + F.sh]); else if (q > F.qa && q < F.qb) C.push([F.x[q], F.z[q], F.y[q] - (F.open ? 13 : 8), F.w + 6, F.w + 16, 1]);
+    for (let i = 0; i < T.N; i += 3) if (T.op[i] && !T.bridge[i]) for (const s of [-1, 1]) if (T.op[i] & (s < 0 ? 1 : 2)) for (const e of [11, 22]) { const p = this.pt(i, s * ((s > 0 ? T.wr : T.wl)[i] + e)); C.push([p[0], p[2], T.y[i] - 15, 8, 13, 0]); }
+    for (const g of T.gaps) if (!g.rift && !T.bridge[g.c]) for (let d = -40; d <= 40; d += 8) { const p = this.pt(g.c, d); C.push([p[0], p[2], T.y[g.c] - 15, g.h * T.step - 1, g.h * T.step + 7, 0]); }
+  }
   height(x, z) {
-    const T = this.T; let m = 1e9, bi = 0, sw = 0, sy = 0; for (const i of this.samp) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < m) { m = d; bi = i; } const w = 1 / (d * d + 400); sw += w; sy += w * T.y[i]; }
-    const d = Math.sqrt(m), lat = d - Math.max(T.wl[bi], T.wr[bi]), y = lerp(T.y[bi], sy / sw, smooth(0, 26, lat)); let h = lerp(y - (T.def.flat ? 0.9 : 2.2), y * 0.6 + this.hills(x, z), smooth(7, T.def.props === 'volcano' ? 40 : 62, lat));
+    const T = this.T; let m = 1e9, b = null, sw = 0, sy = 0; for (const p of this.sup) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < m) { m = d; b = p; } const w = 1 / (d * d + 400); sw += w; sy += w * p[2]; }
+    const d = Math.sqrt(m), lat = d - b[3], y = lerp(b[2], sy / sw, smooth(0, 26, lat)); let h = lerp(y - (T.def.flat ? 0.9 : 2.2), y * 0.6 + this.hills(x, z), smooth(7, T.def.props === 'volcano' ? 40 : 62, lat));
     if (T.def.lava) h -= 4.5 * smooth(13, 6, polyDist(T.def.lava, x, z));
     if (T.def.rivers) for (const R of T.def.rivers) h -= 8.5 * smooth(R.w + 9, R.w - 3, polyDist(R.p, x, z));
     if (T.gapC >= 0) { const c = T.gapC, a = T.a[c], dx = x - T.x[c], dz = z - T.z[c], al = dx * Math.sin(a) + dz * Math.cos(a) + Math.sin((dx * Math.cos(a) - dz * Math.sin(a)) * 0.045) * 9 * smooth(16, 60, Math.abs(dx * Math.cos(a) - dz * Math.sin(a))), ac = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)), hw = T.gapH * T.step; h -= 36 * smooth(hw + 11, hw - 1, Math.abs(al)) * smooth(175, 110, ac); }
+    for (const c of this.brs) { if (h <= c[2]) continue; const r = Math.hypot(c[0] - x, c[1] - z); if (r < c[3] + 11) h = lerp(h, c[2], smooth(c[3] + 11, c[3] + 4, r)); } // 桥面下的地不能拱到路上来
+    for (const c of this.dig) { const e = Math.abs(c[0] - x); if (e > c[4]) continue; const r = Math.hypot(c[0] - x, c[1] - z); if (r < c[4] && c[2] < h) h = lerp(h, c[2], smooth(c[4], c[3], r) * (c[5] ? smooth(-1, 3, lat) : 1)); }
     return h;
   }
-  clear(x, z, r, onlyGround) { const T = this.T; for (let i = 0; i < T.N; i += 3) { if (onlyGround && T.bridge[i]) continue; const d = Math.hypot(T.x[i] - x, T.z[i] - z); if (d < Math.max(T.wl[i], T.wr[i]) + r) return false; } return true; }
+  clear(x, z, r, onlyGround) { const T = this.T; for (let i = 0; i < T.N; i += 3) { if (onlyGround && T.bridge[i]) continue; const d = Math.hypot(T.x[i] - x, T.z[i] - z); if (d < Math.max(T.wl[i], T.wr[i]) + r) return false; } for (const F of T.F) for (let q = 0; q <= F.n; q += 2) if (Math.hypot(F.x[q] - x, F.z[q] - z) < F.w + F.sh + r && !(onlyGround && F.deck && q > F.qa && q < F.qb)) return false; return true; }
   terrain() {
     const T = this.T, b = T.box, M = 230, S = 7.5, nx = Math.ceil((b.x1 - b.x0 + 2 * M) / S), nz = Math.ceil((b.z1 - b.z0 + 2 * M) / S), H = new Float32Array((nx + 1) * (nz + 1)), P = [], C = [], uvs = [], pal = this.pal;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = b.x0 - M + i * S, z = b.z0 - M + j * S; const h = H[j * (nx + 1) + i] = this.height(x, z); P.push(x, h, z); uvs.push(0, 0); }
@@ -136,7 +150,7 @@ export class World {
   corners() { if (this.T.def.props === 'haruna') return;
     const T = this.T, pal = this.pal; let last = -99;
     for (let i = 0; i < T.N; i += 2) {
-      if (Math.abs(T.k[i]) < 0.021 || i - last < 7 || T.tunnel[i] || T.gap[i]) continue; last = i; const s = T.k[i] > 0 ? 1 : -1, w = (s > 0 ? T.wr : T.wl)[i] + 0.7, p = this.pt(i, s * w), a = T.a[i], m = this.bag('metal', p[0], p[2]), g = this.bag('glow', p[0], p[2]);
+      if (Math.abs(T.k[i]) < 0.03 || i - last < 7 || T.tunnel[i] || T.gap[i]) continue; const s = T.k[i] > 0 ? 1 : -1; if (T.nw[i] & (s < 0 ? 1 : 2)) continue; last = i; const w = (s > 0 ? T.wr : T.wl)[i] + 0.7, p = this.pt(i, s * w), a = T.a[i], m = this.bag('metal', p[0], p[2]), g = this.bag('glow', p[0], p[2]);
       const ry = a + s * 1.0; m.box(2.6, 1.7, 0.14, p[0], p[1] + 2.25, p[2], INK, { ry }); m.rod([p[0], p[1] - 0.5, p[2]], [p[0], p[1] + 1.6, p[2]], 0.11, STEEL);
       const b = mat(p[0], p[1] + 2.25, p[2], 0, ry + Math.PI, 0); g.at(b); const dir = s; for (const o of [-0.55, 0.25]) { const x = o * -dir; for (const u of [-1, 1]) g.quad(...(u * dir > 0 ? [[x, 0, 0.1], [x + 0.42, 0, 0.1], [x + 0.42 - 0.6 * dir, 0.62 * u, 0.1], [x - 0.6 * dir, 0.62 * u, 0.1]] : [[x + 0.42, 0, 0.1], [x, 0, 0.1], [x - 0.6 * dir, 0.62 * u, 0.1], [x + 0.42 - 0.6 * dir, 0.62 * u, 0.1]]).map(q => q), pal.accent); } g.at(null);
     }
@@ -188,9 +202,9 @@ export class World {
     const T = this.T, N = T.N, pal = this.pal, seg = 9; let k = 0;
     for (let i = 0; i < N; i++) {
       if (!T.tunnel[i]) continue; const n = T.tunnel[(i + 1) % N]; k++; const prof = (ii, e, out) => { const W = Math.max(T.wl[mod(ii, N)], T.wr[mod(ii, N)]) + 0.9 + out, a = -0.12 + e / seg * (Math.PI + 0.24), w = 1 + (noise2(mod(ii, N) * 0.6, e * 2.1) - 0.5) * 0.1; return this.pt(ii, -Math.cos(a) * W * w, Math.max(-0.4, Math.sin(a) * (11.5 + out) * w)); };
-      if (n) { const g = this.bag('rock', T.x[i], T.z[i]); for (let e = 0; e < seg; e++) { const c = col(e % 2 ? pal.rock : pal.rock2).multiplyScalar(0.62); g.quad(prof(i + 1, e, 0), prof(i, e, 0), prof(i, e + 1, 0), prof(i + 1, e + 1, 0), c); if (k % 2) g.quad(prof(i, e, 7), prof(i + 2, e, 7), prof(i + 2, e + 1, 7), prof(i, e + 1, 7), e % 2 ? pal.rock : pal.rock2); } }
+      if (n) { const g = this.bag('rock', T.x[i], T.z[i]); for (let e = 0; e < seg; e++) { const c = col(e % 2 ? pal.rock : pal.rock2).multiplyScalar(0.62); g.quad(prof(i, e, 0), prof(i + 1, e, 0), prof(i + 1, e + 1, 0), prof(i, e + 1, 0), c); if (k % 2) g.quad(prof(i + 2, e, 7), prof(i, e, 7), prof(i, e + 1, 7), prof(i + 2, e + 1, 7), e % 2 ? pal.rock : pal.rock2); } }
       if (k % 7 === 1) { const m = this.bag('metal', T.x[i], T.z[i]), W = Math.max(T.wl[i], T.wr[i]) + 0.1, L = this.pt(i, -W, -0.3), Rr = this.pt(i, W, -0.3), up = p => [p[0], p[1] + 7.4, p[2]]; m.rod(L, up(L), 0.36, 0x9a6a3c, 5); m.rod(Rr, up(Rr), 0.36, 0x9a6a3c, 5); m.rod(up(L), up(Rr), 0.36, 0x9a6a3c, 5); const c = this.pt(i, 0, 6.9); this.bag('glow', c[0], c[2]).box(0.8, 0.5, 0.8, c[0], c[1], c[2], 0xffd86b); m.rod(c, [c[0], c[1] + 0.6, c[2]], 0.06, INK, 4); }
-      if (!T.tunnel[mod(i - 1, N)] || !n) { const f = !n ? 1 : -1, g = this.bag('rock', T.x[i], T.z[i]); for (let e = 0; e < seg; e++) { const A = prof(i, e, 0), B = prof(i, e + 1, 0), C = prof(i, e + 1, 7), D = prof(i, e, 7); f > 0 ? g.quad(D, C, B, A, pal.rock) : g.quad(A, B, C, D, pal.rock); } }
+      if (!T.tunnel[mod(i - 1, N)] || !n) { const f = !n ? 1 : -1, g = this.bag('rock', T.x[i], T.z[i]); for (let e = 0; e < seg; e++) { const A = prof(i, e, 0), B = prof(i, e + 1, 0), C = prof(i, e + 1, 7), D = prof(i, e, 7); g.quad(D, C, B, A, pal.rock); g.quad(A, B, C, D, pal.rock); } }
     }
   }
 

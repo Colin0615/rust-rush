@@ -28,6 +28,7 @@ const both0 = (R, b) => R.isLocal(b), A2 = (R, i) => R.actors[i] && R.actors[i].
 const _o = {}, _p = {}, LEN = [-1.35, 0, 1.35];
 let uid = 1;
 
+export const PP = { pw: 1.5, wob: 0.3, sq: 0, ln: 0.7, m: 0.7, t0: 0.02, l0: 5, l1: 0.36, l2: 0.2, dn: 0.8, dw: 0.4, br: 1.8 };
 export class Race {
   // grid: [{p: peer|null, nm, car, col}]，me: 自己的 peer；authority(): 当前负责 AI 的 peer
   constructor({ trk, mode, laps, seed, grid, me, authority, alive }) {
@@ -65,6 +66,22 @@ export class Race {
   sticky(l) { for (const e of l) { if (!Array.isArray(e) || !Array.isArray(e[1])) continue; const k = String(e[0]), v = e[1]; if (!this.stk.has(k)) { this.stk.set(k, v); this.apply(v, false); } } }
   patrol(a) { return a.kind === 'ai' && !this.du.ord.includes(a.i); }
   dodge(a, off) { return dodge(this, a, off); }
+  // 电脑车这一圈打算走哪条岔路；警察跟着目标走
+  choose(a) {
+    const k = a.k, T = this.T; if (!T.F.length) return -1; if (k.f >= 0) return T.fu(T.F[k.f], k.s) > T.F[k.f].u1 - 9 ? -1 : k.f; const i = Math.floor(mod(k.s + 14, T.N)), j = T.fi[i] - 1; if (j < 0) return -1; const F = T.F[j], past = wrapN(k.s - F.s0, T.N); if (past > 3) return -1; const key = j + '|' + Math.floor(k.prog / T.N + 0.1); if (a.fkKey !== key) { a.fkKey = key; const p = a.kind === 'cop' ? this.prey(a) : a.role === 'cop' ? this.actors[this.du.rob] : null; a.fkGo = p ? p.k.lf === j && Math.abs(wrapN(p.k.s - k.s, T.N)) < 160 : noise2(a.ai.seed * 1.7 + 3, Math.floor(k.prog / T.N) * 3.7 + j * 5.3 + this.seed % 17) < (F.def.ai ?? 0.5); } return a.fkGo ? j : -1;
+  }
+  // 走线：主路跟着预先算好的行车线，岔路贴着岔路中心；off 是在这基础上的偏移（abs 时是离路中心的绝对偏移）
+  lane(a) { if (a.laneT === this.t) return; a.laneT = this.t; a.lane = this.choose(a); const T = this.T, F = T.on(a.k.s, a.lane); a.um = F ? (F.u1 - F.u0) * F.st / F.len : T.step; }
+  // 前面第一个实心障碍；一次只躲一个，躲完再看下一个
+  nextPost(a) { const T = this.T; let b = null, m = 60; for (const o of T.posts) { const ds = wrapN(o.s - a.k.s, T.N) * T.step; if (ds > -2 && ds < m && this.same(a, o.s, o.f)) { m = ds; b = o; } } return b; }
+  // 离障碍近的时候直接瞄准它旁边的空当，而不是瞄准后面的弯
+  avoidPost(a, off, abs) {
+    const o = this.nextPost(a), T = this.T, k = a.k; a.aim = null; if (!o) return; const w = o.r + PP.pw, g = this.goal(a, o.s, off, abs), m = T.hwAt(o.s, a.lane) - 0.6; let t = g; if (Math.abs(o.d - g) < w) { const c = o.d + w, e = o.d - w, okC = c < m, okE = e > -m; t = okC && (!okE || Math.abs(c - k.d) < Math.abs(e - k.d)) ? c : e; }
+    a.aim = { s: o.s, d: t };
+  }
+  same(a, s, f) { return (this.T.on(s, a.lane) ? a.lane : -1) === (f ?? -1); } // 这个位置的东西是不是在它要走的那条路上
+  goal(a, s, off, abs) { const T = this.T, F = T.on(s, a.lane), w = T.hwAt(s, a.lane) - 1.25; return clamp(F ? (abs ? off : off * 0.3) : (abs ? 0 : T.ln[Math.floor(mod(s, T.N))] * PP.ln) + off, -w + PP.m, w - PP.m); }
+  cv(a, m, n) { const T = this.T, f = a.lane; let s = 0, c = 0; for (let i = m; i <= n; i += 2) { const j = mod(Math.round(a.k.s) + i, T.N), F = T.on(j, f); s += F ? F.k[clamp(Math.round(T.fu(F, j)), 0, F.n)] : T.lk[j]; c++; } return s / c; }
   see(t, a, v) { this.fx.push({ t, i: a ? a.i : -1, v, me: a === this.my }); }
 
   // —— 主循环 ——
@@ -127,31 +144,30 @@ export class Race {
   }
 
   // —— AI 驾驶 ——
-  drive(a, off, dt) {
-    const k = a.k, T = this.T, I = a.inp, tight = smooth(0.032, 0.056, Math.abs(T.curv(k.s, -2, 10))), look = (8 + k.sp * 0.4) / T.step * (1 - 0.42 * tight);
-    T.at(k.s + look, off, _o);
-    const diff = wrapA(Math.atan2(_o.x - k.x, _o.z - k.z) - k.m), c = T.curv(k.s, 4, 16), need = Math.abs(c) * k.sp;
-    if (!a.ai.drift) { if (need > 1.02 && (Math.abs(c) < 0.034 || Math.abs(T.curv(k.s, 1, 5)) > 0.02) && k.sp > 22 && !k.air && Math.sign(-diff) === Math.sign(-c)) a.ai.drift = true; }
-    else if (Math.max(need, tight > 0.3 ? Math.abs(T.curv(k.s, 0, 6)) * k.sp : 0) < 0.6 || k.sp < 18 || Math.sign(-diff) !== Math.sign(k.drift || -c) && Math.abs(diff) > 0.12) a.ai.drift = false;
+  drive(a, off, dt, rel) {
+    this.lane(a); const k = a.k, T = this.T, I = a.inp, u = a.um, tight = smooth(PP.t0, PP.t0 + 0.024, Math.abs(this.cv(a, -2, 6))), look = (PP.l0 + k.sp * PP.l1) / u * (1 - PP.l2 * tight);
+    const am = a.aim, da = am ? wrapN(am.s - k.s, T.N) : 0; if (am) T.at(k.s + clamp(da, 5, look), am.d, _o, a.lane); else T.at(k.s + look, this.goal(a, k.s + look, off, !rel), _o, a.lane); a.aim = null;
+    const diff = wrapA(Math.atan2(_o.x - k.x, _o.z - k.z) - k.m), c0 = this.cv(a, 0, Math.round(10 / u)), c1 = this.cv(a, Math.round(5 / u), Math.round(17 / u)), need = Math.abs(c1) * k.sp, now = Math.abs(c0) * k.sp;
+    if (!a.ai.drift) { if (need > PP.dn && now > PP.dw && k.sp > 20 && !k.air && Math.sign(diff) === Math.sign(c1)) a.ai.drift = true; }
+    else if (Math.max(need, now) < 0.62 || k.sp < 17 || Math.sign(diff) !== -Math.sign(k.drift || -c1) && Math.abs(diff) > 0.14) a.ai.drift = false;
     if (a.ai.drift) {
-      const dir = k.drift || Math.sign(-c); let rate = Math.abs(T.curv(k.s, 0, 8)) * k.sp + -diff * dir * 2.4;
-      const n = (rate / a.C.turn - 0.74); I.steer = dir * clamp(n / (n > 0 ? 0.92 : 0.7), -1, 1); if (!k.drift && Math.abs(I.steer) < 0.4) I.steer = dir * 0.5; I.drift = true;
-    } else { I.steer = clamp(-diff * 2.8, -1, 1); I.drift = false; }
-    let hot = false; if (k.sp > 24) for (let m = 6; m <= 42; m += 6) { const c2 = Math.abs(T.curv(k.s + m / T.step, -2, 4)); if (c2 > 0.03) { const v = 1.62 * a.C.turn / c2; if (k.sp * k.sp > v * v + 44 * m) { hot = true; break; } } }
-    I.brake = hot || need > 1.9 && k.sp > 30 && k.bT <= 0; I.nitro = false; I.item = false; I.gas = 1;
+      const dir = k.drift || -Math.sign(c1), rate = Math.abs(c0) * k.sp + -diff * dir * 2.6, n = rate / a.C.turn - 0.74;
+      I.steer = dir * clamp(n / (n > 0 ? 0.92 : 0.7), -1, 1); if (!k.drift && Math.abs(I.steer) < 0.4) I.steer = dir * 0.5; I.drift = true;
+    } else { I.steer = clamp(diff * -2.9, -1, 1); I.drift = false; }
+    let hot = false; if (k.sp > 22) for (let m = 4; m <= 44; m += 5) { const q = Math.round(m / u), c2 = Math.abs(this.cv(a, q - 2, q + 2)); if (c2 > 0.03) { const v = PP.br * a.C.turn / c2; if (k.sp * k.sp > v * v + 58 * m) { hot = true; break; } } }
+    I.brake = hot; I.nitro = false; I.item = false; I.gas = 1;
     return I;
   }
   aiInput(a, dt, want) {
-    const k = a.k, T = this.T, hw = T.hw[Math.floor(k.s) % T.N], c = T.curv(k.s, 8, 24);
-    let off = clamp(a.ai.line + (noise2(this.t * 0.22, a.ai.seed) - 0.5) * 0.7, -0.75, 0.75) * hw;
-    off = lerp(off, -Math.sign(c) * hw * lerp(0.62, 0.3, smooth(0.032, 0.056, Math.abs(c))), clamp(Math.abs(c) * 34, 0, 0.8)); { const near = Math.abs(T.curv(k.s, 0, 5)), far = T.curv(k.s, 8, 16); if (Math.abs(far) > 0.034 && near < 0.02) off = Math.sign(far) * hw * 0.42; }
-    if (want != null) off = want;
-    for (const o of this.traps.values()) { if (o.type === 'fake' && (o.by * 7 + a.i * 3) % 5 < 3) continue; const ds = wrapN(o.s - k.s, T.N) * T.step; if (ds > 0 && ds < 28 && Math.abs(o.d - off) < 2.4) off = o.d + (o.d > 0 ? -3.2 : 3.2); }
-    for (const o of this.traffic) { const ds = wrapN(o.s - k.s, T.N) * T.step; if (ds > 0 && ds < 34 && Math.abs(o.dd - off) < 3) off = o.dd + (o.dd > 0 ? -3.7 : 3.7); }
-    off = this.dodge(a, clamp(off, -hw + 1.2, hw - 1.2));
-    const I = this.drive(a, clamp(off, -hw + 1.2, hw - 1.2), dt);
+    this.lane(a); const k = a.k, T = this.T, hw = T.hw[Math.floor(k.s) % T.N]; let off = clamp(a.ai.line * 0.5 + (noise2(this.t * 0.22, a.ai.seed) - 0.5) * 0.5, -0.5, 0.5) * hw * PP.wob * (1 - PP.sq * smooth(0.012, 0.045, Math.abs(this.cv(a, 0, 16))));
+    if (want != null) off = want - T.ln[Math.floor(k.s) % T.N] * PP.ln;
+    const av = (s, d, w, far, f) => { const ds = wrapN(s - k.s, T.N) * T.step; if (ds < -2 || ds > far || !this.same(a, s, f)) return; const g = this.goal(a, s, off); if (Math.abs(d - g) < w) { const L = T.hwAt(s, a.lane) - 1.2, c = d + w, e = d - w, okC = c < L, okE = e > -L; off += (okC && (!okE || Math.abs(c - k.d) < Math.abs(e - k.d)) ? c : e) - g; } };
+    for (const o of this.traps.values()) { if (o.type === 'fake' && (o.by * 7 + a.i * 3) % 5 < 3) continue; av(o.s, o.d, 3.1, 28, o.f); }
+    for (const o of this.traffic) av(o.s, o.dd, 3.6, 34);
+    this.avoidPost(a, off);
+    const I = this.drive(a, off, dt, true);
     if (k.win > 0 && noise2(this.t, a.ai.seed) > 0.62) I.nitro = true;
-    else if (k.cans > 0 && k.bT <= 0 && Math.abs(T.curv(k.s, 2, 34)) < 0.009 && noise2(this.t * 1.5, a.ai.seed + 5) > 0.5) I.nitro = true;
+    else if (k.cans > 0 && k.bT <= 0 && Math.abs(this.cv(a, 2, 30)) < 0.010 && noise2(this.t * 1.5, a.ai.seed + 5) > 0.5) I.nitro = true;
     if (k.items.length && k.stun <= 0 && k.goo <= 0) { a.ai.itemT -= dt; if (a.ai.itemT <= 0 && this.wantUse(a)) { I.item = true; a.ai.itemT = 2.2 + 4 * noise2(this.t, a.ai.seed + 2); } }
     if (a.fin) { I.nitro = false; I.item = false; k.topMul = 0.62; }
     return I;
@@ -185,7 +201,7 @@ export class Race {
     const want = p.k.sp + clamp(gap * 0.45, -9, 13) - (a.cool > 0 ? 9 : 0); k.topMul = clamp(want / TOP, 0.45, 1.42);
     const hw = T.hw[Math.floor(k.s) % T.N]; let off = Math.abs(gap) < 26 && a.cool <= 0 ? p.k.d : clamp(p.k.d * 0.3 + Math.sin(this.t * 0.7 + a.i * 2) * 3, -hw + 2, hw - 2);
     for (const o of this.traffic) { const ds = wrapN(o.s - k.s, T.N) * T.step; if (ds > 0 && ds < 26 && Math.abs(o.dd - off) < 3) off = o.dd + (o.dd > 0 ? -3.7 : 3.7); }
-    const I = this.drive(a, clamp(off, -hw, hw), dt);
+    const I = this.drive(a, this.dodge(a, off), dt);
     if (gap < -9 && gap > -40 && a.cool <= 0 && k.sp > 20) { a.cool = 6; this.drop(a, 'spike'); }
     return I;
   }
@@ -194,7 +210,7 @@ export class Race {
   stepTraffic(dt) {
     const T = this.T, t = Math.max(0, this.t);
     for (const o of this.traffic) {
-      o.s = mod(o.s0 + o.v * t, T.N); T.at(o.s, 0, _o); o.dd = o.d * T.hw[_o.i]; T.at(o.s, o.dd, _o);
+      o.s = mod(o.s0 + o.v * t, T.N); T.at(o.s, 0, _o); o.dd = o.d * T.hw[_o.i]; for (const p of T.posts) if (p.f < 0) { const g = Math.abs(wrapN(p.s - o.s, T.N)) * T.step; if (g < 16 && Math.abs(p.d - o.dd) < p.r + 2) o.dd = lerp(p.d + (o.dd > p.d ? 1 : -1) * (p.r + 2), o.dd, smooth(6, 16, g)); } T.at(o.s, o.dd, _o);
       let y = _o.y;
       for (const G of T.gaps) { const g = wrapN(o.s - G.c, T.N), h = G.h + 8; if (Math.abs(g) < h) y += (1 - (g / h) ** 2) * 6; }
       o.x = _o.x; o.y = y; o.z = _o.z; o.a = _o.a; if (o.knock > 0) o.knock -= dt;
@@ -227,34 +243,34 @@ export class Race {
     else if (it === 'rocket') { k.rocket = 4.2; k.stun = 0; k.emp = 0; }
     else if (it === 'oil' || it === 'fake') this.drop(a, it);
     else if (it === 'giant') { k.big = 6; k.emp = 0; this.see('giant', a); }
-    else if (it === 'swap') { if (tg && !tg.fin && tg.hide <= 0) { const r = Math.round, q = tg.k; this.send('swap', a.i, tg.i, r(k.s * 10), r(k.d * 10), r(k.prog * 10), r(k.sp * 10), r(q.s * 10), r(q.d * 10), r(q.prog * 10), r(q.sp * 10)); } else boost(k, 1.2, 0.3); }
+    else if (it === 'swap') { if (tg && !tg.fin && tg.hide <= 0) { const r = Math.round, q = tg.k; this.send('swap', a.i, tg.i, r(k.s * 10), T.pack(k.d, k.f), r(k.prog * 10), r(k.sp * 10), r(q.s * 10), T.pack(q.d, q.f), r(q.prog * 10), r(q.sp * 10)); } else boost(k, 1.2, 0.3); }
     else if (it === 'strip' || it === 'block') {
       const p = this.actors[this.du.rob].k; let s = Math.floor(p.s + (it === 'strip' ? 58 : 92) / T.step), n = 0; const bad = i => { for (let j = -3; j <= 3; j++) { const q = mod(i + j, T.N); if (T.gap[q] || T.ramp[q] > 0) return true; } return false; }; while (bad(s) && n++ < 60) s++; s = mod(s, T.N);
       if (it === 'strip') this.send('trap', this.id(), 'strip', s * 10, Math.round(clamp(p.d, -T.hw[s] + 3, T.hw[s] - 3) * 10), a.i); else this.send('block', this.id(), s * 10, Math.round((Math.random() * 1.2 - 0.6) * T.hw[s] * 10));
     }
-    else if (it === 'saw') this.send('shot', this.id(), a.i, tg ? tg.i : -1, Math.round(k.s * 10), Math.round(k.d * 10));
+    else if (it === 'saw') this.send('shot', this.id(), a.i, tg ? tg.i : -1, Math.round(k.s * 10), T.pack(k.d, k.f));
     else if (it === 'goo') {
-      let s = k.s + 44 / T.step, d = k.d;
-      if (tg) { const g = (tg.k.prog - k.prog) * T.step; if (g < 75) { s = tg.k.s + tg.k.sp * 0.75 / T.step; d = tg.k.d; } }
-      this.send('bomb', this.id(), a.i, Math.round(mod(s, T.N) * 10), Math.round(d * 10), Math.round((this.t + 0.95) * 1000));
+      let s = k.s + 44 / T.step, d = k.d, f = k.f;
+      if (tg) { const g = (tg.k.prog - k.prog) * T.step; if (g < 75) { s = tg.k.s + tg.k.sp * 0.75 / T.step; d = tg.k.d; f = tg.k.f; } } if (f >= 0 && !T.on(s, f)) f = -1;
+      this.send('bomb', this.id(), a.i, Math.round(mod(s, T.N) * 10), T.pack(d, f), Math.round((this.t + 0.95) * 1000));
     } else if (it === 'magnet') { if (tg) this.send('mag', a.i, tg.i); else boost(k, 1, 0.3); }
     else if (it === 'emp') this.send('emp', a.i);
     else if (it === 'dust') this.send('dust', a.i);
   }
-  drop(a, type) { const k = a.k, T = this.T, s = mod(k.s - 5.5 / T.step, T.N); this.send('trap', this.id(), type, Math.round(s * 10), Math.round(k.d * 10), a.i); }
+  drop(a, type) { const k = a.k, T = this.T, s = mod(k.s - 5.5 / T.step, T.N); this.send('trap', this.id(), type, Math.round(s * 10), T.pack(k.d, k.f), a.i); }
 
   // 事件在所有端上执行同一份逻辑；命中由“被打的人”所在的手机判定
   apply(ev, mine) {
     const T = this.T, A = this.actors, [ty, a, b, c, d, e] = ev;
     switch (ty) {
       case 'box': if (this.boxT[a] <= 0) this.boxT[a] = 4; break;
-      case 'trap': { T.at(c / 10, d / 10, _o); this.traps.set(a, { id: a, type: b, s: c / 10, d: d / 10, x: _o.x, y: _o.y, z: _o.z, by: e, age: 0 }); if (A[e]) this.see('drop', A[e], b); break; }
-      case 'shot': this.shots.set(a, { id: a, by: b, to: c, s: d / 10, d: e / 10, age: 0, x: 0, y: 0, z: 0, a: 0 }); if (!mine && A[b]) this.see('use', A[b], 'saw'); break;
-      case 'bomb': { T.at(c / 10, d / 10, _o); const f = A[b] ? A[b].k : _o; this.bombs.set(a, { id: a, by: b, x: _o.x, y: _o.y, z: _o.z, fx: f.x, fy: f.y + 1, fz: f.z, at: e / 1000, t0: this.t, done: 0 }); break; }
+      case 'trap': { const [d0, f0] = T.unpack(d); T.at(c / 10, d0, _o, f0); this.traps.set(a, { id: a, type: b, s: c / 10, d: d0, f: f0, x: _o.x, y: _o.y, z: _o.z, by: e, age: 0 }); if (A[e]) this.see('drop', A[e], b); break; }
+      case 'shot': this.shots.set(a, { id: a, by: b, to: c, s: d / 10, d: T.unpack(e)[0], f: T.unpack(e)[1], jx: 0, jz: 0, age: 0, x: 0, y: 0, z: 0, a: 0 }); if (!mine && A[b]) this.see('use', A[b], 'saw'); break;
+      case 'bomb': { const [d0, f0] = T.unpack(d); T.at(c / 10, d0, _o, f0); const f = A[b] ? A[b].k : _o; this.bombs.set(a, { id: a, by: b, x: _o.x, y: _o.y, z: _o.z, fx: f.x, fy: f.y + 1, fz: f.z, at: e / 1000, t0: this.t, done: 0 }); break; }
       case 'gone': { const o = this.traps.get(a) || this.shots.get(a); if (o) this.fx.push({ t: 'pop', i: -1, v: o.type || 'saw', x: o.x, y: o.y, z: o.z }); this.traps.delete(a); this.shots.delete(a); break; }
       case 'mag': { const k = A[a] && A[a].k, q = A[b] && A[b].k; if (k && this.isLocal(A[a])) { k.mag = 2.3; k.magTo = b; } if (q && this.isLocal(A[b])) { q.pull = 2.3; if (A[b] === this.my) this.see('pulled', A[b], A[a].nm); } this.see('mag', A[a], b); break; }
       case 'swap': { // 两台车互换位置；各自的手机只挪自己的车
-        const go = (q, s, dd, pr, sp) => { const k = q.k; this.fx.push({ t: 'poof', i: -1, x: k.x, y: k.y, z: k.z }); if (this.isLocal(q)) { placeKart(k, T, s / 10, clamp(dd / 10, -T.hw[Math.floor(mod(s / 10, T.N))], T.hw[Math.floor(mod(s / 10, T.N))])); k.prog = pr / 10; k.sp = sp / 10; k.inv = Math.max(k.inv, 1); } else q.net = null; };
+        const go = (q, s, dd, pr, sp) => { const k = q.k; this.fx.push({ t: 'poof', i: -1, x: k.x, y: k.y, z: k.z }); if (this.isLocal(q)) { const [d, f] = T.unpack(dd), w = T.hwAt(s / 10, f); placeKart(k, T, s / 10, clamp(d, -w, w), f); k.prog = pr / 10; k.sp = sp / 10; k.inv = Math.max(k.inv, 1); } else q.net = null; };
         const X = A[a], Y = A[b]; if (!X || !Y || X.k.fall > 0 && this.isLocal(X)) break; go(X, ...ev.slice(7, 11)); go(Y, ...ev.slice(3, 7)); this.see('swapped', X, Y.nm); if (Y === this.my) this.see('swapped', Y, X.nm); break;
       }
       case 'block': { const s = b / 10, i = Math.floor(s), hw = T.hw[i], gd = c / 10, l = []; for (let q = -hw + 1; q <= hw - 1; q += 2.5) if (Math.abs(q - gd) > 3.5) { const p = T.at(s, q, {}); l.push({ x: p.x, y: p.y, z: p.z, a: p.a, d: q, r: 1.3 }); } this.blocks.set(a, { id: a, s, gd, list: l, age: 0 }); this.fx.push({ t: 'blocked', i: -1 }); break; }
@@ -347,9 +363,9 @@ export class Race {
     for (const o of this.shots.values()) {
       o.age += dt; const q = this.actors[o.to];
       const rel = q ? wrapN(q.k.s - o.s, T.N) * T.step : 99, sp = q ? Math.max(64, q.k.sp + 17) : 66;
-      o.s = mod(o.s + (sp / T.step) * dt, T.N); if (q && rel < 34) o.d = damp(o.d, q.k.d, 6, dt); else o.d = damp(o.d, 0, 1, dt);
-      T.at(o.s, o.d, _o); o.x = _o.x; o.y = _o.y + 0.8; o.z = _o.z; o.a = _o.a; o.dist = rel;
-      if (q && Math.abs(rel) < 3.2 && Math.abs(q.k.d - o.d) < 2.6 && o.age > 0.15 && Math.abs(q.k.y - o.y) < 5) { if (this.isLocal(q)) { this.hurt(q, 'saw', o.by); this.send('gone', o.id); } else { o.near = (o.near || 0) + dt; if (o.near > 0.5) this.shots.delete(o.id); } }
+      o.s = mod(o.s + (sp / T.step) * dt, T.N); let f = o.f; if (q && rel < 60 && q.k.f !== f && (q.k.f < 0 || T.on(o.s, q.k.f))) f = q.k.f; if (f >= 0 && !T.on(o.s, f)) f = -1; if (f !== o.f) { T.at(o.s, o.d, _o, o.f); const x = _o.x, z = _o.z; T.at(o.s, 0, _o, f); o.jx += x - _o.x; o.jz += z - _o.z; o.f = f; o.d = 0; } o.jx *= 1 - Math.min(1, 7 * dt); o.jz *= 1 - Math.min(1, 7 * dt); if (q && rel < 34 && q.k.f === o.f) o.d = damp(o.d, q.k.d, 6, dt); else o.d = damp(o.d, 0, o.f >= 0 ? 7 : 1, dt); // 换到另一条路时把横向差值慢慢收掉
+      T.at(o.s, o.d, _o, o.f); o.x = _o.x + o.jx; o.y = _o.y + 0.8; o.z = _o.z + o.jz; o.a = _o.a; o.dist = rel;
+      if (q && Math.abs(rel) < 3.2 && q.k.f === o.f && Math.abs(q.k.d - o.d) < 2.6 && o.age > 0.15 && Math.abs(q.k.y - o.y) < 5) { if (this.isLocal(q)) { this.hurt(q, 'saw', o.by); this.send('gone', o.id); } else { o.near = (o.near || 0) + dt; if (o.near > 0.5) this.shots.delete(o.id); } }
       if (o.age > (q ? 9 : 3.5)) this.shots.delete(o.id);
     }
     for (const o of this.bombs.values()) {
@@ -376,12 +392,12 @@ export class Race {
     const age = clamp(this.t - n.t, 0, 0.45);
     let px = n.x, pz = n.z, m = n.m;
     // 沿赛道曲率外推，弯道里不会甩到墙外
-    const turn = f & (FLAG.L | FLAG.R) || Math.abs(T.k[Math.floor(k.s) % T.N]) > 0.012 ? T.k[Math.floor(k.s) % T.N] * n.sp * age : 0;
+    const kk = a.nk || 0, turn = f & (FLAG.L | FLAG.R) || Math.abs(kk) > 0.012 ? kk * n.sp * age : 0;
     px += Math.sin(m + turn / 2) * n.sp * age; pz += Math.cos(m + turn / 2) * n.sp * age; m += turn;
     const far = (px - k.x) ** 2 + (pz - k.z) ** 2 > 500, r = far ? 1 : 1 - Math.exp(-13 * dt);
     k.x += Math.sin(m) * n.sp * dt * (far ? 0 : 1); k.z += Math.cos(m) * n.sp * dt * (far ? 0 : 1);
     k.x += (px - k.x) * r; k.z += (pz - k.z) * r; k.h += wrapA(n.h + turn - k.h) * r; k.m += wrapA(m - k.m) * r; k.sp = n.sp;
-    if (far) k.s = T.nearest(k.x, k.z); T.locate(k.x, k.z, far && T.def.bridge ? mod(n.prog, T.N) : k.s, _p); k.s = _p.s; k.d = _p.d;
+    if (far) k.s = T.nearest(k.x, k.z); T.locate(k.x, k.z, far && T.def.bridge ? mod(n.prog, T.N) : k.s, _p, far ? -1 : k.f); k.s = _p.s; k.d = _p.d; k.f = _p.f; if (_p.f >= 0) k.lf = _p.f; a.nk = _p.k;
     k.prog = damp(k.prog, n.prog + (n.sp * age) / T.step, 12, dt); if (Math.abs(k.prog - n.prog) > 30) k.prog = n.prog;
     k.air = !!(f & (FLAG.air | FLAG.fall)); if (k.air) k.y = damp(k.y, n.y + n.vy * age, 16, dt); else k.y = _p.y > -500 ? damp(k.y, _p.y, 25, dt) : n.y;
     const was = k.drift, wb = k.bT > 0; k.drift = f & FLAG.L ? -1 : f & FLAG.R ? 1 : 0; k.slip = k.drift ? 0.5 : 0; k.lvl = n.lvl; if (k.drift && !was) this.see('drift', a);

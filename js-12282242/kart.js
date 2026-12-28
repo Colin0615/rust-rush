@@ -1,5 +1,6 @@
 // 单车物理：转向、漂移蓄气、出弯小喷、氮气、腾空、撞墙
 import { clamp, lerp, damp, wrapA, mod } from './util.js';
+import { wrapN } from './track.js';
 
 export const CARS = [
   { id: 'gt', name: '白夜 GT', driver: '前置后驱跑车', desc: '均衡好开，漂移角度最好控制', top: 1.0, acc: 1.0, turn: 1.04, charge: 1.0, mass: 1.0, bars: [3, 3, 4, 3] },
@@ -26,7 +27,7 @@ const _l = {};
 
 export function newKart(car) {
   return {
-    car, x: 0, y: 0, z: 0, vy: 0, h: 0, m: 0, sp: 0, st: 0, s: 0, d: 0, prog: 0, gy: 0,
+    car, x: 0, y: 0, z: 0, vy: 0, h: 0, m: 0, sp: 0, st: 0, s: 0, d: 0, f: -1, lf: -1, prog: 0, gy: 0,
     air: false, airT: 0, drift: 0, driftT: 0, slip: 0, lvl: 0, relT: 0, win: 0, winL: 0,
     gauge: 0, cans: 0, bT: 0, bP: 0, bolts: 0, items: [], roll: 0,
     stun: 0, stunK: '', goo: 0, emp: 0, dust: 0, shield: 0, rocket: 0, mag: 0, magTo: -1, pull: 0, inv: 0, big: 0, tire: 0,
@@ -35,9 +36,9 @@ export function newKart(car) {
   };
 }
 
-export function placeKart(k, T, s, d) {
-  const o = {}; T.at(s, d, o);
-  k.x = o.x; k.y = o.y; k.z = o.z; k.gy = o.y; k.h = k.m = o.a; k.s = mod(s, T.N); k.d = d; k.vy = 0; k.air = false; k.drift = 0; k.slip = 0;
+export function placeKart(k, T, s, d, f = -1) {
+  const o = {}; T.at(s, d, o, f);
+  k.x = o.x; k.y = o.y; k.z = o.z; k.gy = o.y; k.h = k.m = o.a; k.s = mod(s, T.N); k.d = d; k.vy = 0; k.air = false; k.drift = 0; k.slip = 0; k.f = o.f;
 }
 
 const NOFX = {};
@@ -57,7 +58,7 @@ export function stepKart(k, inp, T, dt, out) {
 
   if (k.fall > 0) { // 掉崖：短暂下落后放回赛道
     k.fall -= dt; k.vy -= GRAV * dt; k.y += k.vy * dt; k.x += Math.sin(k.m) * k.sp * 0.4 * dt; k.z += Math.cos(k.m) * k.sp * 0.4 * dt;
-    if (k.fall <= 0) { let s = Math.round(k.s); const G = T.gapNear(k.s), back = G ? mod(G.c + G.h + 4, T.N) : s; const p0 = k.s; s = back; k.prog += ((s - p0 + T.N * 1.5) % T.N) - T.N / 2; placeKart(k, T, s, 0); k.y += 3; k.sp = 16; k.inv = 2; k.fall = 0; k.bT = 0; out('respawn'); }
+    if (k.fall <= 0) { let s = Math.round(k.s); const G = q => T.gap[mod(q, T.N)]; if (G(s)) { while (G(s)) s++; s += 4; } else for (let q = 1; q < 24; q++) if (G(s + q)) { s -= 26 - q; break; } const back = mod(s, T.N); const p0 = k.s; s = back; k.prog += ((s - p0 + T.N * 1.5) % T.N) - T.N / 2; placeKart(k, T, s, 0); k.y += 3; k.sp = 16; k.inv = 2; k.fall = 0; k.bT = 0; out('respawn'); }
     return;
   }
 
@@ -124,17 +125,16 @@ export function stepKart(k, inp, T, dt, out) {
 
   // —— 位移 ——
   k.x += Math.sin(k.m) * k.sp * dt; k.z += Math.cos(k.m) * k.sp * dt;
-  const ps = k.s; T.locate(k.x, k.z, k.s, _l);
+  const ps = k.s; T.locate(k.x, k.z, k.s, _l, k.f);
   let ds = _l.s - ps; if (ds > T.N / 2) ds -= T.N; else if (ds < -T.N / 2) ds += T.N;
   k.s = _l.s; k.d = _l.d; k.prog += ds; k.ice = !!_l.ice && !k.air;
-  k.off = !k.air && Math.abs(k.d) > _l.hw + 0.4;
+  k.off = !k.air && !_l.road && _l.gap !== 2; if (_l.f >= 0) k.lf = _l.f; k.f = _l.f;
 
   // —— 护栏 ——
-  const lim = k.d > 0 ? _l.wr - 1.15 : _l.wl - 1.15, over = Math.abs(k.d) - lim;
-  if (over > 0) {
-    const sd = Math.sign(k.d); // 右正；右向量 = (-cos, sin)
-    k.x += Math.cos(_l.a) * over * sd; k.z -= Math.sin(_l.a) * over * sd; k.d = sd * lim;
-    const wa = _l.a, rel = wrapA(k.m - wa), into = -Math.sin(rel) * sd * Math.sign(k.sp || 1); // 朝墙的分量
+  const oR = k.d - _l.hi + 1.15, oL = _l.lo + 1.15 - k.d, sd = oR > oL ? 1 : -1, over = Math.max(oR, oL); // 右正；右向量 = (-cos, sin)
+  if (over > 0 && !(_l.op & (sd > 0 ? 2 : 1))) {
+    k.x += Math.cos(_l.a) * over * sd; k.z -= Math.sin(_l.a) * over * sd; k.d -= sd * over;
+    const wa = _l.a - Math.atan2(sd > 0 ? _l.hiT : _l.loT, Math.max(0.12, 1 + _l.k * k.d)), rel = wrapA(k.m - wa), into = -Math.sin(rel) * sd * Math.sign(k.sp || 1); // 朝墙的分量
     if (into > 0) {
       const hit = into * v;
       if (hit > 5 && k.wallT <= 0) { out('wall', hit); k.wallT = 0.25; }
@@ -149,7 +149,7 @@ export function stepKart(k, inp, T, dt, out) {
   const g = _l.y, prevG = k.gy; k.gy = g;
   if (k.air) {
     k.vy -= GRAV * dt; k.y += k.vy * dt; k.airT += dt; k.jumpY = Math.max(k.jumpY, k.y - Math.max(g, k.y - 9));
-    const G = g < -500 ? T.gapNear(k.s) : null, dp = G && G.deep || 5; if (g < -500 ? k.y < T.y[_l.i] - dp : k.y < g - 6) { k.fall = 0.9; out('fall', G && G.deep ? 1 : 0); endDrift(k, false, out); return; }
+    if (g < -500 ? k.y < _l.y0 - 5 : k.y < g - 6) { k.fall = 0.8; out('fall', 0); endDrift(k, false, out); return; }
     if (k.y <= g) {
       if (g - k.y > 2.4 && k.airT > 0.2) { k.fall = 0.5; out('fall'); return; } // 撞崖壁
       k.y = g; const hard = -k.vy; k.air = false; k.vy = 0;

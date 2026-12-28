@@ -8,16 +8,16 @@ const bankH = i => 1.35 + noise2(i * 0.11, 4.2) * 1.15;
 
 // 除雪堆出来的雪墙；桥上换成栏杆
 export function snowbanks(w) {
-  const T = w.T, N = T.N, up = [0, 1, 0];
+  const T = w.T, N = T.N, room = (i, s, W0) => { for (const k of [1, 0.6, 0.35]) { const p = w.pt(i, s * (W0 + 4.6 * k)); if (w.clear(p[0], p[2], 0.1)) return k; } return 0.16; }; // 旁边就是另一条路时，雪墙收窄
   for (let i = 0; i < N; i += 2) {
     const j = i + 2;
     for (const s of [-1, 1]) {
-      const W = s > 0 ? T.wr : T.wl, w0 = W[i], w1 = W[j % N];
+      if ((T.nw[i] | T.nw[j % N]) & (s < 0 ? 1 : 2) || T.gap[i] || T.gap[j % N]) continue; const W = s > 0 ? T.wr : T.wl, w0 = W[i], w1 = W[j % N];
       if (T.bridge[i] || T.bridge[j % N]) {
         const m = w.bag('metal', T.x[i], T.z[i]), sn = w.bag('snow', T.x[i], T.z[i]), c = i > N * 0.22 && i < N * 0.42 ? GREEN : 0x5b86a8, a = w.pt(i, s * (w0 + 0.1)), b = w.pt(j, s * (w1 + 0.1)), Y = (p, y) => [p[0], p[1] + y, p[2]];
         for (const y of [0.55, 1.15]) m.rod(Y(a, y), Y(b, y), 0.09, c, 5); m.box(0.2, 1.5, 0.2, a[0], a[1] + 0.6, a[2], c, { ry: T.a[i] }); sn.rod(Y(a, 1.3), Y(b, 1.3), 0.13, WHITE, 5); const q = w.pt(i, s * (w0 - 0.5)), e = w.pt(j, s * (w1 - 0.5)); sn.rod(q, e, 0.42, WHITE, 6); continue;
       }
-      const g = w.bag('snow', T.x[i], T.z[i]), prof = (ii, W0) => { const h = bankH(ii + (s > 0 ? 500 : 0)); return [[W0 - 0.75, -0.05], [W0 - 0.35, h * 0.62], [W0 + 0.45, h], [W0 + 1.7, h * 0.94], [W0 + 3.2, h * 0.3], [W0 + 4.6, -1.2]].map(q => w.pt(ii, s * q[0], q[1])); }, A = prof(i, w0), B = prof(j, w1);
+      const g = w.bag('snow', T.x[i], T.z[i]), prof = (ii, W0) => { const h = bankH(ii + (s > 0 ? 500 : 0)), k = room(ii, s, W0); return [[W0 - 0.75, -0.05], [W0 - 0.35, h * 0.62], [W0 + 0.45 * k, h], [W0 + 1.7 * k, h * 0.94], [W0 + 3.2 * k, h * 0.3], [W0 + 4.6 * k, -1.2]].map(q => w.pt(ii, s * q[0], q[1])); }, A = prof(i, w0), B = prof(j, w1);
       for (let e = 0; e < 5; e++) { const uv = [e * 0.28, i / 16, e * 0.28 + 0.28, i / 16, e * 0.28 + 0.28, j / 16, e * 0.28, j / 16]; s > 0 ? g.quad(A[e], A[e + 1], B[e + 1], B[e], WHITE, uv) : g.quad(A[e + 1], A[e], B[e], B[e + 1], WHITE, uv); }
     }
   }
@@ -26,7 +26,7 @@ export function snowbanks(w) {
 export function buildCity(w, { spot, board }) {
   const T = w.T, N = T.N, R = rng(1890), def = T.def, o = {}, used = [], rot = def.rotary, pick = l => l[Math.floor(R() * l.length)];
   const free = (x, z, r) => { for (const q of used) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < (q[2] + r) ** 2) return false; return true; }, river = (x, z) => Math.min(...def.rivers.map(q => polyDist(q.p, x, z) - q.w));
-  const zone = (i, x, z) => (z > rot[1] + 158 && river(x, z) > 0 && i > N * 0.33 && i < N * 0.52 ? 'house' : i > N * 0.195 && i < N * 0.36 ? 'park' : i > N * 0.8 && i < N * 0.93 ? 'neon' : i < N * 0.2 || i > N * 0.93 ? 'mall' : 'town');
+  const zone = (i, x, z) => (z > 601 && river(x, z) > 0 && i > N * 0.33 && i < N * 0.52 ? 'house' : i > N * 0.195 && i < N * 0.36 ? 'park' : i > N * 0.8 && i < N * 0.93 ? 'neon' : i < N * 0.2 || i > N * 0.93 ? 'mall' : 'town');
   const poolQ = new Geo(), pool = (x, y, z, r, c) => poolQ.quad([x + r, y, z - r], [x - r, y, z - r], [x - r, y, z + r], [x + r, y, z + r], c);
 
   // —— 楼 ——
@@ -55,8 +55,8 @@ export function buildCity(w, { spot, board }) {
     if (zn === 'park') { if (s > 0) continue; } if (zn === 'house') { used.push([x, z, r]); house(x, y, z, ry); continue; } if (zn === 'park' && R() < 0.35) continue; used.push([x, z, r]); const kind = zn === 'park' ? 'town' : zn; tower(x, y, z, ry, wd, dp, kind === 'mall' ? 3 + Math.floor(R() * 4) : kind === 'neon' ? 2 + Math.floor(R() * 4) : 1 + Math.floor(R() * 4), kind, zn0 === 'mall' || zn0 === 'neon' || i > N * 0.78);
   } }
   // 第二排高楼与散布的树
-  for (let q = 0; q < 95; q++) { const p = spot(24, 70, 9, 4); if (!p || river(p.x, p.z) < 16 || !free(p.x, p.z, 7)) continue; if (p.z > rot[1] + 158) { used.push([p.x, p.z, 6]); house(p.x, p.y, p.z, p.a); } else { used.push([p.x, p.z, 7]); tower(p.x, p.y, p.z, p.a, 11 + R() * 4, 10, 3 + Math.floor(R() * 7), 'town', 1); } }
-  for (let q = 0; q < 150; q++) { const p = spot(6, 60, 2.6, 6); if (!p || river(p.x, p.z) < 7 || !free(p.x, p.z, 1.5)) continue; const park = p.x > rot[0] + 40 && p.x < rot[0] + 240 && p.z > rot[1] - 60; if (!park && R() < 0.5) continue; used.push([p.x, p.z, 1.4]); R() < 0.6 ? pine(p.x, p.y, p.z) : tree(p.x, p.y, p.z, 0, 1.3); }
+  for (let q = 0; q < 95; q++) { const p = spot(24, 70, 9, 4); if (!p || river(p.x, p.z) < 16 || !free(p.x, p.z, 7)) continue; if (p.z > 601) { used.push([p.x, p.z, 6]); house(p.x, p.y, p.z, p.a); } else { used.push([p.x, p.z, 7]); tower(p.x, p.y, p.z, p.a, 11 + R() * 4, 10, 3 + Math.floor(R() * 7), 'town', 1); } }
+  for (let q = 0; q < 150; q++) { const p = spot(6, 60, 2.6, 6); if (!p || river(p.x, p.z) < 7 || !free(p.x, p.z, 1.5)) continue; const park = p.x > -78 && p.x < 122 && p.z > 383; if (!park && R() < 0.5) continue; used.push([p.x, p.z, 1.4]); R() < 0.6 ? pine(p.x, p.y, p.z) : tree(p.x, p.y, p.z, 0, 1.3); }
 
   // —— 街道家具 ——
   const lampC = new T3.Color(1, 0.74, 0.4), gl = (i, s, d) => w.pt(i, s * ((s > 0 ? T.wr : T.wl)[mod(i, N)] + d));
