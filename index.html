@@ -164,7 +164,7 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <style>
 .mod{position:absolute;inset:0;display:grid;place-items:center;background:rgba(23,17,15,.55);padding:calc(var(--st) + 10px) calc(var(--sr) + 14px) calc(var(--sb) + 10px) calc(var(--sl) + 14px)}
 .mod .card{width:min(460px,100%);max-height:100%;overflow-y:auto;display:grid;gap:11px;touch-action:pan-y}.mod h2{font:400 34px/1 var(--f);margin:0}
-.set{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}.set .btn{min-width:108px}
+.set{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}.set .btn{min-width:108px}#stage:not(.tall) #mSet .card{width:min(640px,100%);grid-template-columns:1fr 1fr;gap:14px 28px}#stage:not(.tall) #mSet h2,#stage:not(.tall) #bSetOk{grid-column:1/-1}
 #rl{display:grid;gap:5px;margin:0;padding:0;list-style:none}#rl li{display:flex;gap:10px;align-items:center;border:3px solid var(--ink);border-radius:7px 4px 8px 4px;background:#fff;padding:3px 10px;font-weight:600;font-size:16px}#rl li.me{background:var(--must)}#rl b{font:400 24px/1.1 var(--f);width:26px}#rl span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rl em{font-style:normal;font-variant-numeric:tabular-nums}
 #rBest{margin:0;font-size:15px;font-weight:600}#mEnd .side{display:grid;gap:11px;align-content:end}#stage:not(.tall) #mEnd .card{width:min(720px,100%);grid-template-columns:minmax(0,1fr) 210px;align-items:end;padding:12px 14px}#stage:not(.tall) #mEnd h2{grid-column:1/-1}#stage:not(.tall) #rl{gap:4px}#stage:not(.tall) #rl li{padding:1px 10px}#stage:not(.tall) #mEnd .row{flex-direction:column;align-items:stretch}
 #toast{position:absolute;left:50%;top:calc(var(--st) + 74px);translate:-50% 0;background:var(--ink);color:var(--bone);font-weight:600;padding:9px 16px;border-radius:8px;max-width:86%;text-align:center;z-index:9}
@@ -174,7 +174,7 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <div class="mod" id="mEnd" hidden><div class="card"><h2 id="eT">完赛</h2><ol id="rl"></ol><div class="side"><div id="ePay" hidden></div><p id="rBest"></p><div class="row"><button class="btn hot" id="bAgain">再来一局</button><button class="btn alt" id="bLeave">回车库</button></div></div></div></div>
 <div class="mod" id="mSet" hidden style="z-index:7"><div class="card"><h2>设置</h2>
   <div class="set"><span>家长模式</span><button class="btn alt sm" id="sPar"></button></div><div class="set"><span>音乐</span><button class="btn alt sm" id="sMus"></button></div><div class="set"><span>音效</span><button class="btn alt sm" id="sSfx"></button></div>
-  <div class="set"><span>转向方式</span><button class="btn alt sm" id="sSteer"></button></div><div class="set"><span>比赛画面</span><button class="btn alt sm" id="sRot"></button></div><div class="set"><span>画质</span><button class="btn alt sm" id="sQ"></button></div>
+  <div class="set"><span>转向方式</span><button class="btn alt sm" id="sSteer"></button></div><div class="set"><span>驾驶辅助</span><button class="btn alt sm" id="sAs"></button></div><div class="set"><span>比赛画面</span><button class="btn alt sm" id="sRot"></button></div><div class="set"><span>画质</span><button class="btn alt sm" id="sQ"></button></div>
   <button class="btn" id="bSetOk">好了</button></div></div>
 <style>
 #qr{display:flex;gap:12px;align-items:center;margin-top:10px;font-size:14px}#qr canvas{width:148px;height:148px;flex:none;border:4px solid var(--ink);border-radius:8px;image-rendering:pixelated}#qr b{display:block;font:400 46px/1.1 var(--f)}
@@ -186,13 +186,13 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <div class="mod" id="mGone" hidden style="z-index:7;background:rgba(23,17,15,.86)"><div class="card" style="text-align:center"><h2>等家长回来</h2><p style="margin:0;font-weight:600">家长离开了，比赛先冻结。<br><span id="gT">60</span> 秒后自动退出</p></div></div>
 <div id="toast" role="status" hidden></div><div id="wipe"></div>
 </div>
-<script>window.RUST_V="js-12282300";window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
+<script>window.RUST_V="js-01011312";window.RUST_RTC=true;window.RUST_LOCK={salt:"b25c14807351bb7e",it:120000,hash:"d0a264cf07fe54623a85544830a8b3131555da64f97b0515b5482d79d88370d2"}</script>
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js"><\/script>')</script>
 <script type="module">
-if (window.THREE) import('./js-12282300/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
+if (window.THREE) import('./js-01011312/main.js').catch(e => { document.getElementById('cDesc').textContent = '启动失败，刷新试试：' + e.message; });
 else document.getElementById('cDesc').textContent = '3D 引擎没加载出来，检查网络后刷新页面';
 </script>
 </body>

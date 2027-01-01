@@ -1,7 +1,7 @@
 // 比赛规则层：多车、道具、AI、警车、车流、联机状态编解码。无渲染依赖。
 import { clamp, damp, lerp, mod, rng, wrapA, noise2, smooth } from './util.js';
 import { getTrack, wrapN } from './track.js';
-import { CARS, TOP, newKart, placeKart, stepKart, boost, addGauge } from './kart.js';
+import { CARS, TOP, newKart, placeKart, stepKart, boost, addGauge, steerFor } from './kart.js';
 import { liveInit, stepLive, dodge } from './live.js';
 import { build, cleanLo } from './shop.js';
 import { starMul } from './kart.js';
@@ -28,7 +28,7 @@ const both0 = (R, b) => R.isLocal(b), A2 = (R, i) => R.actors[i] && R.actors[i].
 const _o = {}, _p = {}, LEN = [-1.35, 0, 1.35];
 let uid = 1;
 
-export const PP = { pw: 1.5, wob: 0.3, sq: 0, ln: 0.7, m: 0.7, t0: 0.02, l0: 5, l1: 0.36, l2: 0.2, dn: 0.8, dw: 0.4, br: 1.8 };
+export const PP = { pw: 1.5, wob: 0.3, sq: 0, ln: 0.8, m: 0.3, t0: 0.02, l0: 5, l1: 0.28, l2: 0.2, dn: 0.8, dw: 0.4, br: 2.6, kd: 4.5, kg: 3.6, ff: 0.5 };
 export class Race {
   // grid: [{p: peer|null, nm, car, col}]，me: 自己的 peer；authority(): 当前负责 AI 的 peer
   constructor({ trk, mode, laps, seed, grid, me, authority, alive }) {
@@ -68,7 +68,7 @@ export class Race {
   dodge(a, off) { return dodge(this, a, off); }
   // 电脑车这一圈打算走哪条岔路；警察跟着目标走
   choose(a) {
-    const k = a.k, T = this.T; if (!T.F.length) return -1; if (k.f >= 0) return T.fu(T.F[k.f], k.s) > T.F[k.f].u1 - 9 ? -1 : k.f; const i = Math.floor(mod(k.s + 14, T.N)), j = T.fi[i] - 1; if (j < 0) return -1; const F = T.F[j], past = wrapN(k.s - F.s0, T.N); if (past > 3) return -1; const key = j + '|' + Math.floor(k.prog / T.N + 0.1); if (a.fkKey !== key) { a.fkKey = key; const p = a.kind === 'cop' ? this.prey(a) : a.role === 'cop' ? this.actors[this.du.rob] : null; a.fkGo = p ? p.k.lf === j && Math.abs(wrapN(p.k.s - k.s, T.N)) < 160 : noise2(a.ai.seed * 1.7 + 3, Math.floor(k.prog / T.N) * 3.7 + j * 5.3 + this.seed % 17) < (F.def.ai ?? 0.5); } return a.fkGo ? j : -1;
+    const k = a.k, T = this.T; if (!T.F.length) return -1; if (k.f >= 0) return T.fu(T.F[k.f], k.s) > T.F[k.f].u1 - 9 ? -1 : k.f; const i = Math.floor(mod(k.s + 14, T.N)), j = T.fi[i] - 1; if (j < 0) return -1; const F = T.F[j], past = wrapN(k.s - F.s0, T.N); if (past > (k.d * F.side > 1 ? 12 : 5)) return -1; const key = j + '|' + Math.floor(k.prog / T.N + 0.1); if (a.fkKey !== key) { a.fkKey = key; const p = a.kind === 'cop' ? this.prey(a) : a.role === 'cop' ? this.actors[this.du.rob] : null; a.fkGo = p ? p.k.lf === j && Math.abs(wrapN(p.k.s - k.s, T.N)) < 160 : noise2(a.ai.seed * 1.7 + 3, Math.floor(k.prog / T.N) * 3.7 + j * 5.3 + this.seed % 17) < (F.def.ai ?? 0.5); } return a.fkGo ? j : -1;
   }
   // 走线：主路跟着预先算好的行车线，岔路贴着岔路中心；off 是在这基础上的偏移（abs 时是离路中心的绝对偏移）
   lane(a) { if (a.laneT === this.t) return; a.laneT = this.t; a.lane = this.choose(a); const T = this.T, F = T.on(a.k.s, a.lane); a.um = F ? (F.u1 - F.u0) * F.st / F.len : T.step; }
@@ -108,7 +108,7 @@ export class Race {
       if (k.goo > 0 && (inp.nitro || inp.item || (inp.drift && !a.pd))) { k.goo = Math.max(0, k.goo - 0.16); this.see('mash', a); }
       a.pd = inp.drift;
       if (!this.du && (a.kind === 'ai' || (a.kind === 'human' && a !== this.my))) k.topMul = this.rubber(a);
-      stepKart(k, inp, T, dt, (ty, v) => this.see(ty, a, v));
+      if (a !== this.my || a.auto || a.fin) k.as = 1; stepKart(k, inp, T, dt, (ty, v) => this.see(ty, a, v));
       if (inp.item && a.kind !== 'cop') this.useItem(a);
       this.perks(a, dt);
       if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.roll = 0; k.items.push(this.pick(a)); this.see('got', a, k.items[k.items.length - 1]); } }
@@ -151,9 +151,9 @@ export class Race {
     if (!a.ai.drift) { if (need > PP.dn && now > PP.dw && k.sp > 20 && !k.air && Math.sign(diff) === Math.sign(c1)) a.ai.drift = true; }
     else if (Math.max(need, now) < 0.62 || k.sp < 17 || Math.sign(diff) !== -Math.sign(k.drift || -c1) && Math.abs(diff) > 0.14) a.ai.drift = false;
     if (a.ai.drift) {
-      const dir = k.drift || -Math.sign(c1), rate = Math.abs(c0) * k.sp + -diff * dir * 2.6, n = rate / a.C.turn - 0.74;
-      I.steer = dir * clamp(n / (n > 0 ? 0.92 : 0.7), -1, 1); if (!k.drift && Math.abs(I.steer) < 0.4) I.steer = dir * 0.5; I.drift = true;
-    } else { I.steer = clamp(diff * -2.9, -1, 1); I.drift = false; }
+      const dir = k.drift || -Math.sign(c1), rate = Math.abs(c0) * k.sp + -diff * dir * PP.kd;
+      I.steer = steerFor(k, a.C, rate * dir, dir); if (!k.drift && Math.abs(I.steer) < 0.4) I.steer = dir * 0.5; I.drift = true;
+    } else { I.steer = steerFor(k, a.C, -diff * PP.kg - (a.lane >= 0 && k.f < 0 ? 0 : c0 * k.sp * PP.ff), 0); I.drift = false; }
     let hot = false; if (k.sp > 22) for (let m = 4; m <= 44; m += 5) { const q = Math.round(m / u), c2 = Math.abs(this.cv(a, q - 2, q + 2)); if (c2 > 0.03) { const v = PP.br * a.C.turn / c2; if (k.sp * k.sp > v * v + 58 * m) { hot = true; break; } } }
     I.brake = hot; I.nitro = false; I.item = false; I.gas = 1;
     return I;
@@ -309,7 +309,7 @@ export class Race {
       if (b === a || b.hide > 0 || b.wreck > 0 || a.wreck > 0) continue; const q = b.k; let dx = k.x - q.x, dz = k.z - q.z, r2 = dx * dx + dz * dz;
       const G = k.big > 0 || q.big > 0; if (r2 > (G ? 60 : 32) || Math.abs(k.y - q.y) > 2.2) continue;
       { const as = Math.sin(k.h), ac = Math.cos(k.h), bs = Math.sin(q.h), bc = Math.cos(q.h), X = dx, Z = dz; r2 = 99; for (const i of LEN) for (const j of LEN) { const x = X + as * i - bs * j, z = Z + ac * i - bc * j, d = x * x + z * z; if (d < r2) { r2 = d; dx = x; dz = z; } } } // 车身当成长条：取两车上最近的一对圆
-      const th = G ? 3.3 : 1.105 * ((a.C.rad || 1) + (b.C.rad || 1)); if (r2 > th * th) continue; if (q.big > 0 && k.big <= 0) { this.hurt(a, 'flat', b.i); continue; } if (k.big > 0 && q.big <= 0) { if (both0(this, b)) this.hurt(b, 'flat', a.i); continue; }
+      const th = G ? 3.3 : 0.98 * ((a.C.rad || 1) + (b.C.rad || 1)); if (r2 > th * th) continue; if (q.big > 0 && k.big <= 0) { this.hurt(a, 'flat', b.i); continue; } if (k.big > 0 && q.big <= 0) { if (both0(this, b)) this.hurt(b, 'flat', a.i); continue; }
       const r = Math.sqrt(r2) || 0.01, ov = th - r, ma = a.C.mass * (k.bT > 0 ? 1.4 : 1), mb = b.C.mass, sh = mb / (ma + mb), both = this.isLocal(b);
       const rv = Math.hypot(Math.sin(k.m) * k.sp - Math.sin(q.m) * q.sp, Math.cos(k.m) * k.sp - Math.cos(q.m) * q.sp);
       if (this.du && a.role === 'rob' && b.role === 'cop') duelHit(this, a, b, rv);

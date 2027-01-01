@@ -54,7 +54,7 @@ export function kit(w, seed = 77) {
   K.row = (a, b, sides, o, fn) => {
     const span = mod(b - a, N) || N; for (const s of sides) { let st = 0, n = 0; while (st < span) {
       const wd = lerp(o.w[0], o.w[1], R()), dp = lerp(o.d[0], o.d[1], R()), i = mod(Math.floor(a + st + wd / 2 / T.step), N); const adv = (wd + (o.gap ?? 1)) / T.step, q = a + st + wd / 2 / T.step; st += adv; if (T.bridge[i] && !o.bridge) continue; if (o.block && (i * T.step) % o.block < 9) continue;
-      const d = (s > 0 ? T.wr : T.wl)[i] + (o.set ?? 4.5) + dp / 2 + R() * (o.jit ?? 0), p = T.at(q, s * d, {}), r = Math.min(wd, dp) * 0.5 + 0.4; if (K.river(p.x, p.z) < (o.bank ?? 12) + dp / 2 || !K.free(p.x, p.z, r) || !w.clear(p.x, p.z, r + (o.pad ?? 1))) continue; K.take(p.x, p.z, r); fn({ i, s, x: p.x, z: p.z, y: w.height(p.x, p.z) - 0.2, ry: K.out(i, s), W: wd, D: dp, n: n++ });
+      const d = (s > 0 ? T.wr : T.wl)[i] + (o.set ?? 4.5) + dp / 2 + R() * (o.jit ?? 0), p = T.at(q, s * d, {}), r = Math.min(wd, dp) * 0.5 + 0.4; if (K.river(p.x, p.z) < (o.bank ?? 12) + dp / 2 || !K.free(p.x, p.z, r) || !w.clear(p.x, p.z, r + (o.pad ?? 1))) continue; const sa = Math.sin(T.a[i]), ca = Math.cos(T.a[i]); if ([[1, 1], [1, 0], [1, -1], [-1, 1], [-1, 0], [-1, -1]].some(([e, g]) => !w.clear(p.x + sa * wd / 2 * e - ca * dp / 2 * g, p.z + ca * wd / 2 * e + sa * dp / 2 * g, 0.5))) continue; K.take(p.x, p.z, r); fn({ i, s, x: p.x, z: p.z, y: w.height(p.x, p.z) - 0.2, ry: K.out(i, s), W: wd, D: dp, n: n++ });
     } }
   };
   // 护栏：style(i, s) 返回样式名

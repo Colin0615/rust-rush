@@ -91,7 +91,7 @@ export const TRACKS = [
     sub: '火山盘山 · 飞越岩浆', diff: 3,
     tunnel: { from: [254, 157], to: [330, 147] }, bridge: { from: [510, 204], to: [470, 155] },
     gaps: [{ at: [161, 14], len: 20, h: 2.4 }], open: [{ from: [366, 160], to: [370, 212], side: -1 }],
-    forks: [{ from: [437, 124], to: [396, 8], side: 1, w: 3.7, path: [[437, 122], [427, 84], [424, 46], [412, 18], [386, 10]], open: 1, gap: { t: 0.48, len: 12, h: 1.8 }, pads: [0.22], ai: 0.45 }],
+    forks: [{ from: [437, 124], to: [396, 8], side: 1, w: 3.7, path: [[437, 122], [427, 84], [424, 48], [414, 27], [398, 15], [374, 9]], open: 1, gap: { t: 0.48, len: 12, h: 1.8 }, pads: [0.22], ai: 0.45 }],
     cuts: [{ from: [340, 236], to: [350, 262] }],
     posts: [{ p: [0, 24], d: 0, k: 'rock', r: 1.7 }, { p: [280, 154], d: 2.4, k: 'rock', r: 1.4 }, { p: [304, 151], d: -2.4, k: 'rock', r: 1.4 }],
     ramps: [], pads: 5, laps: 2, grip: 1, icy: [],
@@ -121,6 +121,7 @@ function catmull(p0, p1, p2, p3, t, k) {
   return L(B1, B2, t1, t2);
 }
 
+export const WIDE = { w: 2.2, f: 0.9, soft: 26 }; // 弯里加宽多少米
 export class Track {
   constructor(def) {
     this.def = def; this.id = def.id;
@@ -144,6 +145,9 @@ export class Track {
     for (let i = 0; i < N; i++) { const p = mod(i - 1, N), q = (i + 1) % N; this.a[i] = Math.atan2(this.x[q] - this.x[p], this.z[q] - this.z[p]); }
     for (let i = 0; i < N; i++) this.k[i] = wrapA(this.a[(i + 1) % N] - this.a[mod(i - 1, N)]) / (2 * this.step);
     this.blur(this.k, 3);
+    const near = p => this.nearest(p[0], p[1]), L = q => [].concat(q || []), span = (o, f) => { const a = near(o.from), b = near(o.to); for (let i = a; ; i = (i + 1) % N) { f(i); if (i === b) break; } };
+    for (const o of L(def.bridge)) span(o, i => (this.bridge[i] = 1)); for (const o of L(def.tunnel)) span(o, i => (this.tunnel[i] = 1)); for (const o of def.icy) span(o, i => (this.ice[i] = 1));
+    this.widen(def.wide ?? WIDE);
     const out = def.sh ?? 2.2; // 外侧路肩
     for (let i = 0; i < N; i++) {
       let k = this.k[i], R = 1 / Math.max(1e-4, Math.abs(k)); for (let j = -12; j <= 12; j++) { const q = this.k[mod(i + j, N)]; if (Math.abs(q) > 0.02 && 1 / Math.abs(q) < R) { R = 1 / Math.abs(q); k = q; } }
@@ -152,8 +156,6 @@ export class Track {
       this.bank[i] = clamp(this.k[i] * 4.5, -0.13, 0.13); // 内侧低
     }
     this.blur(this.wr, 6); this.blur(this.wl, 6); this.blur(this.bank, 8);
-    const near = p => this.nearest(p[0], p[1]), L = q => [].concat(q || []), span = (o, f) => { const a = near(o.from), b = near(o.to); for (let i = a; ; i = (i + 1) % N) { f(i); if (i === b) break; } };
-    for (const o of L(def.bridge)) span(o, i => (this.bridge[i] = 1)); for (const o of L(def.tunnel)) span(o, i => (this.tunnel[i] = 1)); for (const o of def.icy) span(o, i => (this.ice[i] = 1));
     // 草地近道：把弯内侧的护栏往里推，露出一片可以硬切的草地
     for (const c of L(def.cuts)) this.cut(near(c.from), near(c.to));
     // 没有护栏的边：1 左 2 右
@@ -184,9 +186,9 @@ export class Track {
     P = P.map((p, j) => { if (j && j < P.length - 1) return p; const i = near(p); return [this.x[i], this.z[i]]; });
     const D = [], ext = (a, b) => [a[0] * 2 - b[0], a[1] * 2 - b[1]], Q = [ext(P[0], P[1]), ...P, ext(P[P.length - 1], P[P.length - 2])]; for (let j = 1; j < Q.length - 2; j++) for (let e = 0; e < 24; e++) D.push([0, 1].map(k => catmull(Q[j - 1], Q[j], Q[j + 1], Q[j + 2], e / 24, k))); D.push(P[P.length - 1]);
     let L = 0; const acc = [0]; for (let j = 1; j < D.length; j++) acc.push(L += Math.hypot(D[j][0] - D[j - 1][0], D[j][1] - D[j - 1][1]));
-    const n = Math.round(L / STEP), A = () => new Float32Array(n + 1), F = { idx, n, st: L / n, w: f.w || 4.2, sh: f.sh ?? 1.2, def: f, open: !!f.open, deck: !!(f.deck || f.open || f.gap), x: A(), z: A(), y: A(), a: A(), k: A(), ramp: A(), gap: new Uint8Array(n + 1) };
+    const n = Math.round(L / STEP), A = () => new Float32Array(n + 1), F = { idx, n, st: L / n, w: (f.w || 4.2) + WIDE.f, sh: f.sh ?? 1.2, def: f, open: !!f.open, deck: !!(f.deck || f.open || f.gap), x: A(), z: A(), y: A(), a: A(), k: A(), ramp: A(), gap: new Uint8Array(n + 1) };
     for (let q = 0, r = 0; q <= n; q++) { const t = q * F.st; while (r < acc.length - 2 && acc[r + 1] < t) r++; const u = clamp((t - acc[r]) / Math.max(1e-6, acc[r + 1] - acc[r]), 0, 1); F.x[q] = lerp(D[r][0], D[r + 1][0], u); F.z[q] = lerp(D[r][1], D[r + 1][1], u); }
-    const bl = (a, m) => { for (let e = 0; e < m; e++) { const t = a.slice(); for (let q = 1; q < n; q++) a[q] = t[q - 1] * 0.25 + t[q] * 0.5 + t[q + 1] * 0.25; } }; bl(F.x, 5); bl(F.z, 5);
+    const bl = (a, m) => { for (let e = 0; e < m; e++) { const t = a.slice(); for (let q = 1; q < n; q++) a[q] = t[q - 1] * 0.25 + t[q] * 0.5 + t[q + 1] * 0.25; } }; bl(F.x, f.soft ?? WIDE.soft); bl(F.z, f.soft ?? WIDE.soft); // 岔路的弯磨圆一点，不然口子太急拐不进去
     for (let q = 0; q <= n; q++) { const a = Math.max(0, q - 1), b = Math.min(n, q + 1); F.a[q] = Math.atan2(F.x[b] - F.x[a], F.z[b] - F.z[a]); } for (let q = 0; q <= n; q++) { const a = Math.max(0, q - 1), b = Math.min(n, q + 1); F.k[q] = wrapA(F.a[b] - F.a[a]) / ((b - a) * F.st); } bl(F.k, 3);
     // 哪一段真正离开了主路
     const loc = (q, h) => { const o = {}; this.locate(F.x[q], F.z[q], h, o, -2); return o; }, ins = o => o.d > o.lo + 0.6 && o.d < o.hi - 0.6; let u0 = 0, h = near(P[0]), a = null; for (let q = 0; q < n; q++) { const o = loc(q, h); if (!ins(o)) break; h = o.s; a = o; u0 = q; F.y[q] = o.y; }
@@ -198,6 +200,13 @@ export class Track {
     const hop = (t, H, l = 6) => { const e = Math.round(lerp(u0, u1, t)); for (let j = 0; j <= l; j++) { const v = j / l; F.ramp[e - l + j] = H * v * v * (1.6 - 0.6 * v); } return e; };
     for (const g of [].concat(f.gap || [])) { const m = Math.max(1, Math.round(g.len / F.st)), e = Math.round(lerp(u0, u1, g.t) - m / 2); for (let j = 0; j < m; j++) F.gap[e + j] = 1; hop((e - 1 - u0) / (u1 - u0), g.h ?? 2.2); } for (const g of [].concat(f.ramp || [])) hop(g.t, g.h);
     for (let q = -8; q <= F.len + 8; q++) this.fi[mod(Math.floor(F.s0 + q), N)] = idx + 1; return F;
+  }
+  // 弯道加宽：弯越急越宽，出弯那头多留一截；旁边挨着另一条路时只加到还剩空隙为止
+  widen(W) {
+    const N = this.N, st = this.step, add = new Float32Array(N), B = Math.round(6 / st), E = Math.round(18 / st); if (!W.w) return;
+    for (let i = 0; i < N; i++) { const q = smooth(0.016, 0.05, Math.abs(this.k[i])); if (q <= 0) continue; for (let j = -B; j <= E; j++) { const t = j < 0 ? 1 + j / (B + 1) : 1 - Math.max(0, j - 2) / (E - 1), c = mod(i + j, N); add[c] = Math.max(add[c], q * t * W.w); } }
+    for (let i = 0; i < N; i++) { if (add[i] <= 0) continue; let m = 1e9; for (let j = 16; j < N - 16; j++) { const c = (i + j) % N, dy = Math.abs(this.y[c] - this.y[i]), br = this.bridge[c] || this.bridge[i]; if (dy > 6 && br) continue; const d = Math.hypot(this.x[c] - this.x[i], this.z[c] - this.z[i]); if (d > 60) continue; m = Math.min(m, dy > 4 && !br ? (d - this.hw[i] - this.hw[c] - 14.5) / 2 : d / 2 - 3.4 - this.hw[i]); } add[i] = clamp(m, 0, add[i]); } // 上下叠着的盘山路中间还有路基，留够地方
+    this.blur(add, 5); for (let i = 0; i < N; i++) this.hw[i] += add[i];
   }
   // 哪些路边没有护栏：没护栏的悬崖边，以及岔路口。1 左 2 右
   seams() {
@@ -237,14 +246,14 @@ export class Track {
     const d = out.d = -(x - cx) * Math.cos(aa) + (z - cz) * Math.sin(aa);
     out.k = lerp(this.k[i], this.k[q], t); const hw = out.hw = lerp(this.hw[i], this.hw[q], t);
     out.lo = -lerp(this.wl[i], this.wl[q], t); out.hi = lerp(this.wr[i], this.wr[q], t); out.loT = -(this.wl[q] - this.wl[i]) / this.step; out.hiT = (this.wr[q] - this.wr[i]) / this.step; out.op = this.op[i]; out.f = -1;
-    out.gap = this.gap[i]; out.ice = this.ice[i]; out.road = Math.abs(d) < hw + 0.4; out.onRamp = false;
+    out.gap = this.gap[i]; out.ice = this.ice[i]; out.road = Math.abs(d) < hw + 1.1; out.onRamp = false;
     let y = lerp(this.y[i], this.y[q], t) + clamp(d, out.lo, out.hi) * lerp(this.bank[i], this.bank[q], t); const R = this.ramp; out.u = 0;
     if (Math.abs(d) < hw - 0.2 && d > this.rl[i] && d < this.rr[i] && R[i] + R[q] > 0) { y += R[q] < R[i] ? R[i] + (R[i] - R[mod(i - 1, N)]) * t : lerp(R[i], R[q], t); out.onRamp = R[i] > 0.05; }
     const cand = f0 >= 0 ? f0 : f0 === -1 && this.fi[i] ? this.fi[i] - 1 : -1;
     if (cand >= 0) { // 主路和岔路两条走廊取并集：在谁里面就算谁的，都不在就算近的那条
       const F = this.F[cand]; let bu = 0, bm = 1e18; for (let j = 0; j <= F.n; j++) { const e = (F.x[j] - x) ** 2 + (F.z[j] - z) ** 2; if (e < bm) { bm = e; bu = j; } } const ba = F.a[bu], ex = x - F.x[bu], ez = z - F.z[bu], u = clamp(bu + (ex * Math.sin(ba) + ez * Math.cos(ba)) / F.st, 0, F.n), u2 = Math.min(F.n - 1, Math.floor(u)), v = u - u2, A = F.a[u2] + wrapA(F.a[u2 + 1] - F.a[u2]) * v, bd = -(x - lerp(F.x[u2], F.x[u2 + 1], v)) * Math.cos(A) + (z - lerp(F.z[u2], F.z[u2 + 1], v)) * Math.sin(A), lim = F.w + F.sh;
-      const pm = Math.max(d - out.hi, out.lo - d) + 1.15, pb = Math.abs(bd) - lim + 1.15, mid = u > F.u0 - 1 && u < F.u1 + 1; if (mid && (f0 >= 0 ? !(pm <= 0 && (pb > 0 || u > F.u1 - 1 || u < F.u0 + 1)) && !(pm > 0 && pm < pb) : pm > 0 && pb < pm)) {
-        out.s = mod(F.s0 + clamp((u - F.u0) / (F.u1 - F.u0), 0, 1) * F.len, N); out.i = Math.floor(out.s) % N; out.t = out.s - Math.floor(out.s); out.a = A; out.d = bd; out.k = lerp(F.k[u2], F.k[u2 + 1], v); out.hw = F.w; out.lo = -lim; out.hi = lim; out.loT = out.hiT = 0; out.op = F.open ? 3 : 0; out.f = cand; out.u = u; out.ice = 0; out.gap = F.gap[u2]; out.road = Math.abs(bd) < F.w + 0.4; out.onRamp = false;
+      const pm = Math.max(d - out.hi, out.lo - d) + 1, pb = Math.abs(bd) - lim + 1, mid = u > F.u0 - 1 && u < F.u1 + 1; if (mid && (f0 >= 0 ? !(pm <= 0 && (pb > 0 || u > F.u1 - 1 || u < F.u0 + 1)) && !(pm > 0 && pm < pb) : pm > 0 && pb < pm)) {
+        out.s = mod(F.s0 + clamp((u - F.u0) / (F.u1 - F.u0), 0, 1) * F.len, N); out.i = Math.floor(out.s) % N; out.t = out.s - Math.floor(out.s); out.a = A; out.d = bd; out.k = lerp(F.k[u2], F.k[u2 + 1], v); out.hw = F.w; out.lo = -lim; out.hi = lim; out.loT = out.hiT = 0; out.op = F.open ? 3 : 0; out.f = cand; out.u = u; out.ice = 0; out.gap = F.gap[u2]; out.road = Math.abs(bd) < F.w + 0.9; out.onRamp = false;
         y = lerp(F.y[u2], F.y[u2 + 1], v); const r = F.ramp; if (Math.abs(bd) < F.w - 0.1 && r[u2] + r[u2 + 1] > 0) { y += r[u2 + 1] < r[u2] ? r[u2] + (r[u2] - r[Math.max(0, u2 - 1)]) * v : lerp(r[u2], r[u2 + 1], v); out.onRamp = r[u2] > 0.05; }
       }
     }

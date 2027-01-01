@@ -9,9 +9,9 @@ export function stepLive(R, dt) {
   for (const o of R.blocks.values()) { o.age += dt; if (o.age > 9) { R.blocks.delete(o.id); continue; } if (o.age < 1) continue; const a = R.du && R.actors[R.du.rob]; if (a && R.isLocal(a)) for (const q of o.list) hitSolid(R, a, q); }
 }
 function hitSolid(R, a, o) {
-  const k = a.k, rr = o.r + (k.big > 0 ? 2.2 : 1.12), dx = k.x - o.x, dz = k.z - o.z, d2 = dx * dx + dz * dz; if (d2 > rr * rr || k.y - o.y > o.r * 1.5 || k.y < o.y - 3) return;
+  const k = a.k, rr = o.r + (k.big > 0 ? 2.1 : 1), dx = k.x - o.x, dz = k.z - o.z, d2 = dx * dx + dz * dz; if (d2 > rr * rr || k.y - o.y > o.r * 1.5 || k.y < o.y - 3) return;
   const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d, fx = Math.sin(k.m), fz = Math.cos(k.m), into = -(nx * fx + nz * fz); k.x += nx * (rr - d); k.z += nz * (rr - d);
-  if (into > 0.05) { const sd = nx * -fz + nz * fx >= 0 ? 1 : -1; k.m -= sd * into * 0.55; k.h -= sd * into * 0.4; if (k.wallT <= 0) { R.see('wall', a, into * k.sp); k.wallT = 0.3; } k.sp *= 1 - 0.6 * into * into; if (k.drift) { k.drift = 0; k.lvl = 0; k.slip = 0; } }
+  if (into > 0.05) { const sd = nx * -fz + nz * fx >= 0 ? 1 : -1; k.m -= sd * into * 0.8; k.h -= sd * into * 0.65; if (k.wallT <= 0) { R.see('wall', a, into * k.sp); k.wallT = 0.3; } k.sp *= 1 - 0.5 * into * into; if (k.drift) { k.drift = 0; k.lvl = 0; k.slip = 0; } }
 }
 // 警察等按绝对位置开的车：绕开实心障碍和路障
 export function dodge(R, a, off) {
